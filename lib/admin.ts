@@ -170,6 +170,9 @@ export async function adminUpdateListing(
     location?: string;
     region?: string;
     land_type?: string;
+    land_tenure?: string;
+    plot_size?: string;
+    documents?: string[];
     status?: ListingStatus;
   },
 ): Promise<void> {

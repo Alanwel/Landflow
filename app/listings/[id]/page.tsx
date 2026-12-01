@@ -6,16 +6,26 @@ import { notFound } from "next/navigation";
 import EnquiryForm from "@/components/EnquiryForm";
 import ListingGallery from "@/components/ListingGallery";
 import SaveButton from "@/components/SaveButton";
+import WhatsAppRequest from "@/components/WhatsAppRequest";
 import { createClient } from "@/lib/supabase/server";
 import { getListing, getListingPhotos } from "@/lib/data";
 import { formatUgx } from "@/lib/format";
+import {
+  DOCUMENT_LABELS,
+  LAND_TYPE_LABELS,
+  TENURE_LABELS,
+  TENURE_NOTES,
+} from "@/lib/types";
 
-const TYPE_LABELS: Record<string, string> = {
-  residential: "Residential",
-  commercial: "Commercial",
-  agricultural: "Agricultural",
-  industrial: "Industrial",
-};
+/** Strongest document first — same order as the card. */
+const DOCUMENT_ORDER = [
+  "title_deed",
+  "consent_to_transfer",
+  "sale_agreement",
+  "witnessed_agreement",
+  "survey",
+  "zoning",
+];
 
 async function ListingContent({
   params,
@@ -35,7 +45,7 @@ async function ListingContent({
   //
   // It has to come AFTER the params await. A request API has to be reached
   // first, or Next collects the page's configuration outside a request
-  // scope and the build fails with "`connection` was called outside a
+  // scope, and the build fails with "`connection` was called outside a
   // request scope".
   await connection();
   const listing = await getListing(id);
@@ -50,6 +60,11 @@ async function ListingContent({
   ]);
 
   const posted = new Date(listing.created_at);
+  const documents = [...(listing.documents ?? [])].sort(
+    (a, b) =>
+      DOCUMENT_ORDER.indexOf(b) - DOCUMENT_ORDER.indexOf(a) ||
+      a.localeCompare(b),
+  );
 
   return (
     <div className="grid gap-8 lg:grid-cols-12">
@@ -61,8 +76,13 @@ async function ListingContent({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <span className="badge badge-brand">
-                {TYPE_LABELS[listing.land_type] ?? listing.land_type}
+                {LAND_TYPE_LABELS[listing.land_type] ?? listing.land_type}
               </span>
+              {listing.land_tenure ? (
+                <span className="badge badge-neutral ml-2">
+                  {TENURE_LABELS[listing.land_tenure] ?? listing.land_tenure}
+                </span>
+              ) : null}
               {listing.status !== "active" ? (
                 <span className="badge badge-neutral ml-2">{listing.status}</span>
               ) : null}
@@ -93,8 +113,8 @@ async function ListingContent({
               <dt className="text-xs font-semibold tracking-wide text-ink-500 uppercase">
                 Type
               </dt>
-              <dd className="mt-1.5 font-medium text-ink-900 capitalize">
-                {listing.land_type}
+              <dd className="mt-1.5 font-medium text-ink-900">
+                {LAND_TYPE_LABELS[listing.land_type] ?? listing.land_type}
               </dd>
             </div>
             <div>
@@ -110,6 +130,62 @@ async function ListingContent({
               </dd>
             </div>
           </dl>
+
+          {/* The title — the part that decides whether this is safe ---- */}
+          <div className="mt-8 border-t border-black/8 pt-6">
+            <h2 className="text-sm font-semibold text-ink-900">
+              The title and the documents
+            </h2>
+
+            <dl className="mt-4 grid gap-5 sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-semibold tracking-wide text-ink-500 uppercase">
+                  Land tenure
+                </dt>
+                <dd className="mt-1.5 font-medium text-ink-900">
+                  {listing.land_tenure
+                    ? (TENURE_LABELS[listing.land_tenure] ?? listing.land_tenure)
+                    : "Not stated by the seller"}
+                </dd>
+                {listing.land_tenure && TENURE_NOTES[listing.land_tenure] ? (
+                  <p className="mt-1 text-sm leading-relaxed text-ink-500">
+                    {TENURE_NOTES[listing.land_tenure]}
+                  </p>
+                ) : null}
+              </div>
+              <div>
+                <dt className="text-xs font-semibold tracking-wide text-ink-500 uppercase">
+                  Plot size
+                </dt>
+                <dd className="mt-1.5 font-medium text-ink-900">
+                  {listing.plot_size || "Not stated by the seller"}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-5">
+              <span className="text-xs font-semibold tracking-wide text-ink-500 uppercase">
+                Documents the seller holds
+              </span>
+              {documents.length > 0 ? (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {documents.map((doc) => (
+                    <li
+                      key={doc}
+                      className="rounded-lg bg-sand-100 px-3 py-1.5 text-sm font-medium text-ink-700"
+                    >
+                      {DOCUMENT_LABELS[doc] ?? doc}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm leading-relaxed text-ink-500">
+                  The seller has not listed any documents. Ask for the title
+                  deed, or for a copy of the agreement, before you pay anything.
+                </p>
+              )}
+            </div>
+          </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-black/8 pt-6">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">
@@ -150,6 +226,20 @@ async function ListingContent({
             </div>
           )}
 
+          <WhatsAppRequest
+            className="mt-5"
+            listingTitle={listing.title}
+            listingReference={listing.id.slice(0, 8)}
+            region={listing.region}
+            landType={LAND_TYPE_LABELS[listing.land_type] ?? listing.land_type}
+            plotSize={listing.plot_size ?? undefined}
+            tenure={
+              listing.land_tenure
+                ? (TENURE_LABELS[listing.land_tenure] ?? listing.land_tenure)
+                : undefined
+            }
+          />
+
           <div className="card card-pad mt-5">
             <h2 className="text-sm font-semibold text-ink-900">
               Before you pay anyone
@@ -157,6 +247,10 @@ async function ListingContent({
             <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-500">
               <li>· Physically walk the boundaries with the seller.</li>
               <li>· Search the land title at the Lands office and read it.</li>
+              <li>
+                · For mailo or customary land, get the consent of every family
+                member — in writing.
+              </li>
               <li>· Put every agreement in writing before you pay a deposit.</li>
               <li>· Never send money to a mobile money number you have not met.</li>
             </ul>

@@ -393,7 +393,24 @@ create table if not exists public.listings (
   price       bigint not null check (price > 0),
   location    text not null,
   region      text not null,
-  land_type   text not null check (land_type in ('residential','commercial','agricultural','industrial')),
+  land_type   text not null default 'residential'
+                check (land_type in ('residential','commercial','agricultural','industrial',
+                                     'recreational','ranch','wooded','lakefront','other')),
+  -- How the land is HELD. This is the thing a buyer in Uganda needs most
+  -- and the thing the old static LandFlow had and the rebuild lost.
+  -- NULL is allowed: listings posted before this column existed keep their
+  -- NULL, because we do not guess somebody else's title status.
+  land_tenure text
+                check (land_tenure is null
+                       or land_tenure in ('mailo','freehold','leasehold','customary','agreement')),
+  -- "50 x 100 ft", "2 acres" — free text, because Ugandan land is measured
+  -- in too many ways to fit one numeric column.
+  plot_size   text,
+  -- Which documents the seller actually holds. An array, not a boolean per
+  -- document: a seller may hold a title deed AND a survey AND a consent.
+  documents   text[] not null default '{}'::text[]
+                check (documents <@ array['title_deed','sale_agreement','survey','zoning',
+                                         'consent_to_transfer','witnessed_agreement']::text[]),
   status      text not null default 'active' check (status in ('active','sold','rented','hidden')),
   created_at  timestamptz not null default now()
 );
@@ -401,6 +418,15 @@ create table if not exists public.listings (
 create index if not exists listings_status_idx on public.listings (status);
 create index if not exists listings_seller_idx on public.listings (seller_id);
 create index if not exists listings_region_idx on public.listings (region);
+create index if not exists listings_tenure_idx on public.listings (land_tenure);
+
+-- `create table if not exists` does NOT add columns to a table that is
+-- already there, so the land-details columns are added explicitly. This
+-- block is a no-op on a fresh database and a migration on an old one.
+alter table public.listings
+  add column if not exists land_tenure text,
+  add column if not exists plot_size text,
+  add column if not exists documents text[] not null default '{}'::text[];
 
 -- 'hidden' is how an operator takes a listing off the market without
 -- deleting it. `create table if not exists` leaves an old check constraint
@@ -409,6 +435,26 @@ alter table public.listings drop constraint if exists listings_status_check;
 alter table public.listings
   add constraint listings_status_check
   check (status in ('active','sold','rented','hidden'));
+
+-- The same for the land details: a CHECK constraint cannot be widened in
+-- place, so it is dropped and re-created with the full vocabulary.
+alter table public.listings drop constraint if exists listings_land_type_check;
+alter table public.listings
+  add constraint listings_land_type_check
+  check (land_type in ('residential','commercial','agricultural','industrial',
+                       'recreational','ranch','wooded','lakefront','other'));
+
+alter table public.listings drop constraint if exists listings_land_tenure_check;
+alter table public.listings
+  add constraint listings_land_tenure_check
+  check (land_tenure is null
+         or land_tenure in ('mailo','freehold','leasehold','customary','agreement'));
+
+alter table public.listings drop constraint if exists listings_documents_check;
+alter table public.listings
+  add constraint listings_documents_check
+  check (documents <@ array['title_deed','sale_agreement','survey','zoning',
+                           'consent_to_transfer','witnessed_agreement']::text[]);
 
 alter table public.listings enable row level security;
 

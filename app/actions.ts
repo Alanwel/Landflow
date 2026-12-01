@@ -81,6 +81,12 @@ export async function createListingAction(
     location: formData.get("location"),
     region: formData.get("region"),
     land_type: formData.get("land_type"),
+    land_tenure: formData.get("land_tenure"),
+    plot_size: formData.get("plot_size") ?? "",
+    // A checkbox group arrives as MANY values under one name, not one value.
+    // `getAll` is the only way to read it — `get` would return just the first
+    // ticked box and quietly drop the rest.
+    documents: formData.getAll("documents").map(String),
   });
 
   if (!parsed.success) {
@@ -267,7 +273,7 @@ export async function adminUpdateListingAction(
   const listingId = String(formData.get("listingId") ?? "");
   if (!listingId) return fail("That request was not valid.");
 
-  const patch: Record<string, string | number> = {};
+  const patch: Record<string, string | number | string[] | null> = {};
 
   const title = String(formData.get("title") ?? "").trim();
   if (title) patch.title = title.slice(0, 120);
@@ -283,6 +289,18 @@ export async function adminUpdateListingAction(
 
   const landType = String(formData.get("land_type") ?? "").trim();
   if (landType) patch.land_type = landType;
+
+  const tenure = String(formData.get("land_tenure") ?? "").trim();
+  if (tenure) patch.land_tenure = tenure;
+
+  const plotSize = String(formData.get("plot_size") ?? "").trim();
+  if (plotSize) patch.plot_size = plotSize.slice(0, 60);
+
+  // Only touch the documents when the admin form actually sent the field.
+  // An empty getAll() on a form without the field must not wipe the list.
+  if (formData.has("documents")) {
+    patch.documents = formData.getAll("documents").map(String);
+  }
 
   const status = String(formData.get("status") ?? "").trim();
   if (["active", "sold", "rented", "hidden"].includes(status)) patch.status = status;

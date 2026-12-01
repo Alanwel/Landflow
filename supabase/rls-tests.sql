@@ -151,7 +151,20 @@ create table rls_test.listings (
   seller_id  uuid not null references rls_test.profiles (id) on delete cascade,
   title      text not null,
   price      bigint not null,
-  status     text not null default 'active'
+  status     text not null default 'active',
+  -- The land details. These mirror the columns and the CHECK constraints
+  -- added by supabase/add-land-details.sql, so the tests exercise exactly
+  -- the rules the live table has.
+  land_type   text not null default 'residential'
+    check (land_type in ('residential','commercial','agricultural','industrial',
+                         'recreational','ranch','wooded','lakefront','other')),
+  land_tenure text
+    check (land_tenure is null or land_tenure in
+      ('mailo','freehold','leasehold','customary','agreement')),
+  plot_size   text,
+  documents   text[] not null default '{}'::text[]
+    check (documents <@ array['title_deed','sale_agreement','survey','zoning',
+                             'consent_to_transfer','witnessed_agreement']::text[])
 );
 alter table rls_test.listings enable row level security;
 
@@ -410,6 +423,18 @@ insert into rls_test.listings (id, seller_id, title, price, status) values
   ('aaaaaaaa-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Patrick land', 200, 'active'),
   ('aaaaaaaa-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'Amina sold land', 300, 'sold');
 
+-- A listing used ONLY by the land-details tests in section 17, so those
+-- assertions never depend on the state an earlier test left behind. It
+-- starts with no tenure and no documents.
+insert into rls_test.listings (id, seller_id, title, price, status) values
+  ('aaaaaaaa-0000-0000-0000-000000000005', '11111111-1111-1111-1111-111111111111', 'Amina titled land', 500, 'active');
+
+-- The sold listing carries a tenure, so the tests can prove that a visitor
+-- cannot read it while an operator can.
+update rls_test.listings
+   set land_tenure = 'freehold'
+ where id = 'aaaaaaaa-0000-0000-0000-000000000003';
+
 -- One photo on an ACTIVE listing (public cover image) and one on a SOLD
 -- listing (only the owner and an operator may see it).
 insert into rls_test.listing_photos (id, listing_id, storage_path, url) values
@@ -436,7 +461,7 @@ insert into rls_test.listing_enquiries
 -- TESTS
 -- ===========================================================================
 
-select plan(89);
+select plan(103);
 
 -- ===========================================================================
 -- 12. PHOTOS
@@ -1248,6 +1273,126 @@ select is(
   (select full_name from rls_test.profiles where id = '33333333-3333-3333-3333-333333333333')::text,
   'Stranger Renamed'::text,
   'and the name really changed'
+);
+
+-- ---------------------------------------------------------------------------
+-- 17. The land details — tenure, plot size and documents.
+--
+-- These are the columns that tell a buyer whether the land they are about to
+-- pay for is held on a title deed or on a verbal promise. The rules:
+--
+--   a seller may state them on their OWN listing;
+--   a stranger may not touch them;
+--   the database rejects a tenure or a document it does not recognise;
+--   a visitor may READ them on land that is for sale, and must not read
+--   them on land that is not;
+--   an operator may read them on everything.
+--
+-- Every assertion uses listing ...005, which nothing else in the suite
+-- touches.
+-- ---------------------------------------------------------------------------
+
+-- The owner states the tenure, the size and the documents.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
+select lives_ok(
+  'update rls_test.listings set land_tenure = ''mailo'', plot_size = ''50 x 100 ft'', documents = array[''title_deed'',''consent_to_transfer'']::text[] where id = ''aaaaaaaa-0000-0000-0000-000000000005''',
+  'a seller can state the tenure, size and documents on their own listing'
+);
+reset role;
+select is(
+  (select land_tenure from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000005')::text,
+  'mailo'::text,
+  'and the tenure really was saved'
+);
+select is(
+  (select plot_size from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000005')::text,
+  '50 x 100 ft'::text,
+  'and the plot size really was saved'
+);
+select is(
+  (select coalesce(array_length(documents,1),0) from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000005')::int,
+  2::int,
+  'and both documents were saved'
+);
+select is(
+  (select documents @> array['title_deed']::text[] from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000005')::bool,
+  true::bool,
+  'and the title deed is one of them'
+);
+
+-- A stranger cannot change any of it.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333"}', true);
+select throws_ok(
+  'update rls_test.listings set land_tenure = ''freehold'' where id = ''aaaaaaaa-0000-0000-0000-000000000005''',
+  '42501',
+  null,
+  'a stranger cannot change the tenure on land that is not theirs'
+);
+reset role;
+select is(
+  (select land_tenure from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000005')::text,
+  'mailo'::text,
+  'and the tenure was not changed'
+);
+
+-- The vocabulary is closed. The owner has RLS permission, so the ONLY thing
+-- that can stop these is the CHECK constraint — which is the point.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
+select throws_ok(
+  'update rls_test.listings set land_tenure = ''freeholdish'' where id = ''aaaaaaaa-0000-0000-0000-000000000005''',
+  '23514',
+  null,
+  'the database rejects a tenure it does not recognise'
+);
+select throws_ok(
+  'update rls_test.listings set documents = array[''a_photocopy'']::text[] where id = ''aaaaaaaa-0000-0000-0000-000000000005''',
+  '23514',
+  null,
+  'the database rejects a document it does not recognise'
+);
+reset role;
+
+-- A visitor can read the details of land that is for sale...
+set local role anon;
+select set_config('request.jwt.claims', '{}', true);
+select is(
+  (select land_tenure from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000005')::text,
+  'mailo'::text,
+  'a visitor can read the tenure of land that is for sale'
+);
+-- ...but not of land that is not.
+select is(
+  (select count(*) from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000003')::int,
+  0::int,
+  'a visitor cannot read a sold listing at all'
+);
+reset role;
+
+-- An operator can read the details of everything.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
+select is(
+  (select land_tenure from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000003')::text,
+  'freehold'::text,
+  'an operator can read the tenure of a sold listing'
+);
+reset role;
+
+-- And a seller can withdraw a document they no longer hold.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
+select lives_ok(
+  'update rls_test.listings set documents = ''{}''::text[] where id = ''aaaaaaaa-0000-0000-0000-000000000005''',
+  'a seller can remove a document they no longer have'
+);
+reset role;
+select is(
+  (select coalesce(array_length(documents,1),0) from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000005')::int,
+  0::int,
+  'and the document list is empty'
 );
 
 select * from finish();

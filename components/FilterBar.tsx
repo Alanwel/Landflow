@@ -3,14 +3,15 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { LAND_TYPES, REGIONS } from "@/lib/types";
-
-const TYPE_LABELS: Record<string, string> = {
-  residential: "Residential",
-  commercial: "Commercial",
-  agricultural: "Agricultural",
-  industrial: "Industrial",
-};
+import {
+  DOCUMENT_LABELS,
+  DOCUMENT_TYPES,
+  LAND_TENURES,
+  LAND_TYPE_LABELS,
+  PLOT_SIZES,
+  REGIONS,
+  TENURE_LABELS,
+} from "@/lib/types";
 
 export default function FilterBar() {
   const router = useRouter();
@@ -45,10 +46,15 @@ export default function FilterBar() {
     return () => clearTimeout(timer);
   }, [query, params, update]);
 
+  const activeSize = params.get("size") ?? "";
+
   const hasFilters =
     params.get("q") ||
     params.get("region") ||
     params.get("type") ||
+    params.get("tenure") ||
+    params.get("size") ||
+    params.get("doc") ||
     params.get("max");
 
   return (
@@ -89,14 +95,32 @@ export default function FilterBar() {
             onChange={(e) => update("type", e.target.value)}
           >
             <option value="">All types</option>
-            {LAND_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {TYPE_LABELS[t] ?? t}
+            {Object.entries(LAND_TYPE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </select>
         </label>
 
+        <label className="flex flex-col">
+          <span className="field-label">Land tenure</span>
+          <select
+            className="field"
+            value={params.get("tenure") ?? ""}
+            onChange={(e) => update("tenure", e.target.value)}
+          >
+            <option value="">All tenures</option>
+            {LAND_TENURES.map((t) => (
+              <option key={t} value={t}>
+                {TENURE_LABELS[t] ?? t}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col">
           <span className="field-label">Max price (UGX)</span>
           <input
@@ -108,6 +132,42 @@ export default function FilterBar() {
             onBlur={(e) => update("max", e.target.value)}
           />
         </label>
+
+        <label className="flex flex-col">
+          <span className="field-label">Must have document</span>
+          <select
+            className="field"
+            value={params.get("doc") ?? ""}
+            onChange={(e) => update("doc", e.target.value)}
+          >
+            <option value="">Any documents</option>
+            {DOCUMENT_TYPES.map((d) => (
+              <option key={d} value={d}>
+                {DOCUMENT_LABELS[d] ?? d}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="sm:col-span-2">
+          <span className="field-label">Plot size</span>
+          <div className="flex flex-wrap gap-2">
+            {PLOT_SIZES.map((size) => (
+              <button
+                key={size}
+                type="button"
+                onClick={() => update("size", activeSize === size ? "" : size)}
+                className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+                  activeSize === size
+                    ? "border-brand-600 bg-brand-50 text-brand-800"
+                    : "border-black/10 bg-white text-ink-700 hover:border-brand-300"
+                }`}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {hasFilters ? (

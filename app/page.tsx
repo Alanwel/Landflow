@@ -4,22 +4,15 @@ import { connection } from "next/server";
 
 import FilterBar from "@/components/FilterBar";
 import ListingGrid from "@/components/ListingGrid";
+import WhatsAppRequest from "@/components/WhatsAppRequest";
 import { CardSkeleton } from "@/components/States";
-import { LAND_TYPES, REGIONS, type ListingFilters } from "@/lib/types";
-
-const TYPE_LABELS: Record<string, string> = {
-  residential: "Residential",
-  commercial: "Commercial",
-  agricultural: "Agricultural",
-  industrial: "Industrial",
-};
-
-const TYPE_BLURBS: Record<string, string> = {
-  residential: "Homes, homesteads and building plots in growing towns.",
-  commercial: "Shops, offices and mixed-use space on busy roads.",
-  agricultural: "Farms, plantations and grazing land with real acreage.",
-  industrial: "Warehouses, workshops and land for heavy industry.",
-};
+import {
+  LAND_TYPE_BLURBS,
+  LAND_TYPE_LABELS,
+  LAND_TYPES,
+  REGIONS,
+  type ListingFilters,
+} from "@/lib/types";
 
 export default function Home({
   searchParams,
@@ -74,10 +67,10 @@ export default function Home({
                     >
                       <span>
                         <span className="block font-medium text-ink-900 group-hover:text-brand-700">
-                          {TYPE_LABELS[type]}
+                          {LAND_TYPE_LABELS[type]}
                         </span>
                         <span className="mt-0.5 block text-sm text-ink-500">
-                          {TYPE_BLURBS[type]}
+                          {LAND_TYPE_BLURBS[type]}
                         </span>
                       </span>
                       <span className="mt-1 shrink-0 text-brand-700">→</span>
@@ -114,6 +107,11 @@ export default function Home({
             <Marketplace searchParams={searchParams} />
           </Suspense>
         </div>
+      </section>
+
+      {/* Custom land requests ------------------------------------------ */}
+      <section className="page py-14">
+        <WhatsAppRequest />
       </section>
 
       {/* How it works ------------------------------------------------ */}
@@ -222,6 +220,9 @@ async function Marketplace({
     query: first(sp.q) || undefined,
     region: first(sp.region) || undefined,
     land_type: first(sp.type) || undefined,
+    land_tenure: first(sp.tenure) || undefined,
+    plot_size: first(sp.size) || undefined,
+    document: first(sp.doc) || undefined,
     max_price: first(sp.max) ? Number(first(sp.max)) : undefined,
   };
 

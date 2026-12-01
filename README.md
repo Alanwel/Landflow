@@ -15,8 +15,10 @@ answer enquiries.
 
 | | |
 |---|---|
-| **Browse** | Every listing is public. Filter by region, land type and price; search across title, description and location. |
-| **Post land** | A signed-in owner posts a listing with title, description, price, location, region and type. |
+| **Browse** | Every listing is public. Filter by region, land type, tenure, plot size, documents and price; search across title, description and location. |
+| **Post land** | A signed-in owner posts a listing with title, description, price, location, region, type, tenure, plot size and the documents they hold. |
+| **Land details** | Every listing states its tenure — mailo, freehold, leasehold, customary or agreement only — and which documents the seller actually holds. Buyers filter on both, because that is what decides whether a purchase is safe. |
+| **Custom land requests** | A buyer who cannot find the right land sends one WhatsApp message to the LandFlow team, with region, size, tenure and budget already filled in. |
 | **Send an enquiry** | Any visitor can ask the seller a question from the listing page — no account needed. It lands in the seller's dashboard. |
 | **Seller inbox** | The owner sees every enquiry on their land, and can mark it new / read / replied / closed. |
 | **Buyer view** | Signed-in buyers see every enquiry they sent, and can withdraw one. |
@@ -87,6 +89,7 @@ silent fallback to sample data is how you end up debugging a ghost.
 | `NEXT_PUBLIC_SUPABASE_URL` | for live data | `https://<ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | for live data | the `anon` / publishable key |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | optional | shows a "Continue with Google" button |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | optional | overrides the WhatsApp line for custom-land requests — international digits only, e.g. `256755432091`. The default is baked into `lib/whatsapp.ts`, so the button works with no configuration at all. |
 
 > **Vercel:** env vars set only in `.env.local` will **not** reach production.
 > Add them in Vercel → Project → Settings → Environment Variables.
@@ -108,6 +111,30 @@ Run `supabase/schema.sql` **once** in the Supabase Dashboard SQL Editor.
 
 It creates three tables, enables RLS on all of them, adds the policies, and
 creates the `seller_public` view.
+
+### Upgrading an existing database (land details)
+
+If the database was set up before the land-details columns existed, run
+**`supabase/add-land-details.sql`** once in the SQL Editor as well. It adds:
+
+| Column | Type | What it holds |
+|---|---|---|
+| `land_tenure` | `text` | `mailo`, `freehold`, `leasehold`, `customary` or `agreement`. Nullable — old listings keep their NULL and show as "not stated". |
+| `plot_size` | `text` | Free text: `50 × 100 ft`, `2 acres`. A numeric column would force sellers to do arithmetic. |
+| `documents` | `text[]` | Which documents the seller holds: `title_deed`, `sale_agreement`, `survey`, `zoning`, `consent_to_transfer`, `witnessed_agreement`. |
+
+It also widens the `land_type` check constraint — nothing is removed, the four
+existing types stay exactly as they are and five more are added alongside.
+
+> **Run the SQL FIRST, deploy the code SECOND.**
+>
+> PostgREST answers *"column `listings.land_tenure` does not exist"* for the
+> **whole** query, so deploying the code before the migration takes the
+> marketplace down — every listing query fails, not just the new one.
+>
+> If you see that error after running the migration, the PostgREST schema
+> cache has not reloaded yet. Wait a minute, or press **Reload schema** in
+> Dashboard → Settings → API.
 
 ### The security model
 
@@ -179,6 +206,7 @@ components/
   EnquiryActions.tsx        # mark replied / withdraw (useActionState)
   FilterBar.tsx             # search + filters (debounced)
   ListingCard.tsx ListingGrid.tsx
+  WhatsAppRequest.tsx       # the "we will find the land for you" CTA
   States.tsx                # spinner, empty state, error state, skeletons
   LoginForm.tsx SaveButton.tsx
 lib/
@@ -186,6 +214,8 @@ lib/
   db.ts                     # unwrap() - a failed query is an error, never fake data
   validation.ts             # zod schemas for both forms
   form-state.ts             # FormState + initialFormState (see the note below)
+  types.ts                  # the land vocabulary: types, tenures, documents
+  whatsapp.ts               # the wa.me link and the prefilled message
   types.ts                  # types + LAND_TYPES / REGIONS constants
   supabase/                 # client, server, proxy helpers
 proxy.ts                    # session refresh (Next 16 renamed middleware.ts)

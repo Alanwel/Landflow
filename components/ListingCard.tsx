@@ -1,17 +1,26 @@
 import Link from "next/link";
 
 import { formatUgxShort } from "@/lib/format";
-import type { Listing } from "@/lib/types";
-
-const TYPE_LABELS: Record<string, string> = {
-  residential: "Residential",
-  commercial: "Commercial",
-  agricultural: "Agricultural",
-  industrial: "Industrial",
-};
+import {
+  DOCUMENT_LABELS,
+  LAND_TYPE_LABELS,
+  TENURE_LABELS,
+  TENURE_SHORT,
+  type Listing,
+} from "@/lib/types";
 
 export default function ListingCard({ listing }: { listing: Listing }) {
   const posted = new Date(listing.created_at);
+
+  // The documents are shown in a fixed order — strongest first — so two
+  // cards are read the same way. A seller with a title deed is not the same
+  // proposition as one with only an agreement, and the badge is how the
+  // buyer sees it at a glance.
+  const documents = [...(listing.documents ?? [])].sort(
+    (a, b) =>
+      (DOCUMENT_ORDER.indexOf(b) - DOCUMENT_ORDER.indexOf(a)) ||
+      a.localeCompare(b),
+  );
 
   return (
     <Link
@@ -32,10 +41,15 @@ export default function ListingCard({ listing }: { listing: Listing }) {
         </div>
       )}
 
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="badge badge-brand">
-          {TYPE_LABELS[listing.land_type] ?? listing.land_type}
+          {LAND_TYPE_LABELS[listing.land_type] ?? listing.land_type}
         </span>
+        {listing.land_tenure ? (
+          <span className="badge badge-neutral">
+            {TENURE_SHORT[listing.land_tenure] ?? TENURE_LABELS[listing.land_tenure]}
+          </span>
+        ) : null}
         {listing.status !== "active" ? (
           <span className="badge badge-neutral">{listing.status}</span>
         ) : null}
@@ -49,9 +63,28 @@ export default function ListingCard({ listing }: { listing: Listing }) {
         {formatUgxShort(listing.price)}
       </p>
 
+      {listing.plot_size ? (
+        <p className="mt-1 text-sm font-medium text-ink-700">
+          {listing.plot_size}
+        </p>
+      ) : null}
+
       <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-ink-500">
         {listing.description}
       </p>
+
+      {documents.length > 0 ? (
+        <ul className="mt-4 flex flex-wrap gap-1.5">
+          {documents.map((doc) => (
+            <li
+              key={doc}
+              className="rounded-md bg-sand-100 px-2 py-1 text-xs font-medium text-ink-700"
+            >
+              {DOCUMENT_LABELS[doc] ?? doc}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <div className="mt-5 flex items-end justify-between gap-3 border-t border-black/8 pt-4">
         <div className="min-w-0">
@@ -75,3 +108,13 @@ export default function ListingCard({ listing }: { listing: Listing }) {
     </Link>
   );
 }
+
+/** Strongest document first. */
+const DOCUMENT_ORDER = [
+  "title_deed",
+  "consent_to_transfer",
+  "sale_agreement",
+  "witnessed_agreement",
+  "survey",
+  "zoning",
+];

@@ -1,24 +1,31 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { createListingAction } from "@/app/actions";
 import { initialFormState } from "@/lib/form-state";
-import { LAND_TYPES, REGIONS } from "@/lib/types";
+import {
+  DOCUMENT_LABELS,
+  DOCUMENT_TYPES,
+  LAND_TENURES,
+  LAND_TYPES,
+  LAND_TYPE_LABELS,
+  PLOT_SIZES,
+  REGIONS,
+  TENURE_LABELS,
+} from "@/lib/types";
 import { Spinner } from "@/components/States";
-
-const TYPE_LABELS: Record<string, string> = {
-  residential: "Residential",
-  commercial: "Commercial",
-  agricultural: "Agricultural",
-  industrial: "Industrial",
-};
 
 export default function ListingForm() {
   const [state, formAction, pending] = useActionState(
     createListingAction,
     initialFormState,
   );
+
+  // The plot size is typed AND offered as quick-pick buttons, so it needs to
+  // be a controlled input — otherwise clicking a button would not change
+  // what gets submitted.
+  const [plotSize, setPlotSize] = useState("");
 
   const errors = state.fieldErrors;
 
@@ -111,7 +118,7 @@ export default function ListingForm() {
             >
               {LAND_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {TYPE_LABELS[type] ?? type}
+                  {LAND_TYPE_LABELS[type] ?? type}
                 </option>
               ))}
             </select>
@@ -160,6 +167,116 @@ export default function ListingForm() {
               <p className="field-error-text">{errors.region}</p>
             ) : null}
           </div>
+        </div>
+      </div>
+
+      {/* ---------------------------------------------------------------- */}
+      {/* The title — the part that decides whether this is a safe purchase  */}
+      {/* ---------------------------------------------------------------- */}
+      <div className="mt-8 border-t border-black/8 pt-8">
+        <h3 className="text-sm font-semibold text-ink-900">
+          How do you hold this land?
+        </h3>
+        <p className="mt-1 text-sm text-ink-500">
+          Buyers filter on this. Saying it plainly is what stops somebody losing
+          their money — and it gets your listing seen.
+        </p>
+
+        <div className="mt-5">
+          <label className="field-label" htmlFor="land_tenure">
+            Land tenure *
+          </label>
+          <select
+            id="land_tenure"
+            name="land_tenure"
+            className={`field ${errors.land_tenure ? "field-error" : ""}`}
+            defaultValue=""
+            required
+          >
+            <option value="" disabled>
+              Choose the tenure
+            </option>
+            {LAND_TENURES.map((tenure) => (
+              <option key={tenure} value={tenure}>
+                {TENURE_LABELS[tenure] ?? tenure}
+              </option>
+            ))}
+          </select>
+          {errors.land_tenure ? (
+            <p className="field-error-text">{errors.land_tenure}</p>
+          ) : (
+            <p className="field-hint">
+              Mailo and customary land need the family&apos;s consent to
+              transfer. Freehold is full ownership. Leasehold is 49 to 99
+              years. Agreement only means there is no registered title.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-6">
+          <label className="field-label" htmlFor="plot_size">
+            Plot size
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {PLOT_SIZES.map((size) => (
+              <button
+                key={size}
+                type="button"
+                onClick={() => setPlotSize(size)}
+                className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+                  plotSize === size
+                    ? "border-brand-600 bg-brand-50 text-brand-800"
+                    : "border-black/10 bg-white text-ink-700 hover:border-brand-300"
+                }`}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
+          <input
+            id="plot_size"
+            name="plot_size"
+            className={`field mt-3 ${errors.plot_size ? "field-error" : ""}`}
+            placeholder="e.g. 50 × 100 ft, or 0.05 acres"
+            value={plotSize}
+            onChange={(e) => setPlotSize(e.target.value)}
+            maxLength={60}
+          />
+          {errors.plot_size ? (
+            <p className="field-error-text">{errors.plot_size}</p>
+          ) : (
+            <p className="field-hint">
+              Optional. If you do not know the exact size, leave it blank
+              rather than guess — buyers will ask.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-6">
+          <span className="field-label">Documents you have</span>
+          <p className="mt-1 text-sm text-ink-500">
+            Tick everything that is genuinely in your hands. Buyers use this to
+            decide whether to call you.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {DOCUMENT_TYPES.map((doc) => (
+              <label
+                key={doc}
+                className="flex cursor-pointer items-center gap-3 rounded-xl border border-black/8 bg-white px-4 py-3 text-sm text-ink-700 transition hover:border-brand-300"
+              >
+                <input
+                  type="checkbox"
+                  name="documents"
+                  value={doc}
+                  className="h-4 w-4 rounded border-black/20 text-brand-600"
+                />
+                <span>{DOCUMENT_LABELS[doc] ?? doc}</span>
+              </label>
+            ))}
+          </div>
+          {errors.documents ? (
+            <p className="field-error-text">{errors.documents}</p>
+          ) : null}
         </div>
       </div>
 

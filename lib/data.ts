@@ -32,7 +32,7 @@ import type {
 /* -------------------------------------------------------------------------- */
 
 const LISTING_COLUMNS =
-  "id, title, description, price, location, region, land_type, status, seller_id, created_at";
+  "id, title, description, price, location, region, land_type, land_tenure, plot_size, documents, status, seller_id, created_at";
 
 export async function getListings(
   filters: ListingFilters = {},
@@ -59,6 +59,21 @@ export async function getListings(
   if (filters.region) q = q.eq("region", filters.region);
   if (filters.land_type) q = q.eq("land_type", filters.land_type);
   if (filters.max_price) q = q.lte("price", filters.max_price);
+
+  // The tenure is an exact match — it is a closed vocabulary.
+  if (filters.land_tenure) q = q.eq("land_tenure", filters.land_tenure);
+
+  // The size is free text, so it is a substring match. `%` and `_` are
+  // wildcards in ILIKE, so they are stripped out of the term — otherwise a
+  // buyer typing "50%" would match every listing.
+  if (filters.plot_size) {
+    const size = filters.plot_size.replace(/[%_]/g, " ").trim();
+    if (size) q = q.ilike("plot_size", `%${size}%`);
+  }
+
+  // The documents column is an array, so "has this document" is array
+  // containment: `documents @> {title_deed}`.
+  if (filters.document) q = q.contains("documents", [filters.document]);
 
   const rows = unwrap("load listings", await q);
 
@@ -218,6 +233,9 @@ export async function createListing(
     location: string;
     region: string;
     land_type: string;
+    land_tenure: string;
+    plot_size?: string;
+    documents?: string[];
   },
 ): Promise<{ id: string }> {
   const supabase = await createClient();
@@ -234,6 +252,9 @@ export async function createListing(
         location: input.location,
         region: input.region,
         land_type: input.land_type,
+        land_tenure: input.land_tenure,
+        plot_size: input.plot_size?.trim() ? input.plot_size.trim() : null,
+        documents: input.documents ?? [],
       })
       .select("id"),
   );

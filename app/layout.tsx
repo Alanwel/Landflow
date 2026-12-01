@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 
 import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
+import WhatsAppFab from "@/components/WhatsAppFab";
 import "./globals.css";
 
 // next/font downloads and self-hosts the font at build time —
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Nav />
         <div className="flex-1">{children}</div>
         <Footer />
+        <WhatsAppFab />
       </body>
     </html>
   );

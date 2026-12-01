@@ -10,10 +10,14 @@
  */
 import { z } from "zod";
 
-import { LAND_TYPES, REGIONS } from "./types";
+import { DOCUMENT_TYPES, LAND_TENURES, LAND_TYPES, REGIONS } from "./types";
 
 const landTypeEnum = z.enum(LAND_TYPES);
 const regionEnum = z.enum(REGIONS);
+const landTenureEnum = z.enum(LAND_TENURES);
+const documentEnum = z.enum(DOCUMENT_TYPES);
+
+export { landTenureEnum, documentEnum };
 
 /** Ugandan mobile numbers, loosely. */
 const phoneRegex = /^[+()0-9\s-]{6,20}$/;
@@ -41,6 +45,34 @@ export const listingSchema = z.object({
     .max(120, "Keep the location under 120 characters"),
   region: regionEnum,
   land_type: landTypeEnum,
+
+  /**
+   * The tenure is REQUIRED on a new listing.
+   *
+   * A listing with no title status is exactly the listing that causes a
+   * buyer to lose money, so the seller has to state it. Older listings keep
+   * their NULL — the database allows it, the form does not produce it.
+   */
+  land_tenure: landTenureEnum,
+
+  /**
+   * The size is optional, because "I do not know the exact size" is an
+   * honest answer and a wrong size is worse than none. The quick-pick
+   * buttons cover the common plots.
+   */
+  plot_size: z
+    .string()
+    .trim()
+    .max(60, "Keep the size under 60 characters")
+    .optional()
+    .default(""),
+
+  /**
+   * The documents the seller holds. A subset of DOCUMENT_TYPES, and the
+   * database has the same CHECK constraint — so an unknown code is rejected
+   * in both places, not just here.
+   */
+  documents: z.array(documentEnum).max(DOCUMENT_TYPES.length).default([]),
 });
 
 export type ListingInput = z.infer<typeof listingSchema>;
