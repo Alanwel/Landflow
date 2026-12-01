@@ -74,6 +74,8 @@ jobs:
       # The same psql invocation the local script uses, so the output format
       # is identical and the TAP lines can be counted the same way.
       - name: Run the RLS policy suite
+        env:
+          PGPASSWORD: postgres
         run: |
           psql "host=127.0.0.1 port=5432 user=postgres dbname=postgres" \
             -v ON_ERROR_STOP=0 -q -f supabase/rls-tests.sql 2>&1 | tee /tmp/landflow-rls.out
