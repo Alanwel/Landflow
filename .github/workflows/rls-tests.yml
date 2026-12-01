@@ -1,4 +1,3 @@
-
 name: RLS policy tests
 
 on:
@@ -15,8 +14,6 @@ jobs:
     services:
       postgres:
         image: postgres:15
-        # The id is what lets a step reach this container with `docker exec`.
-        id: postgres
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -47,6 +44,13 @@ jobs:
       #   The official postgres image already carries the PGDG apt
       #   repository, so this normally takes one apt-get. The fallback adds
       #   that repository explicitly in case the image ever changes.
+      #
+      #   NOTE: a service container definition accepts ONLY image,
+      #   credentials, env, ports, volumes, options, command and entrypoint.
+      #   An `id:` key is NOT one of them, and adding one makes GitHub
+      #   reject the whole workflow file — which is exactly what happened
+      #   the first time this was pushed. The container id comes from the
+      #   job.services context instead.
       - name: Install the PostgreSQL client on the runner
         run: |
           sudo apt-get update -qq
@@ -54,7 +58,7 @@ jobs:
 
       - name: Install pgTAP in the database container
         run: |
-          docker exec -u root postgres bash -c '
+          docker exec -u root ${{ job.services.postgres.id }} bash -c '
             apt-get update -qq
             if ! apt-get install -y -qq postgresql-15-pgtap; then
               apt-get install -y -qq curl ca-certificates gnupg
