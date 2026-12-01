@@ -43,7 +43,7 @@ if ! pg_isready -h 127.0.0.1 -p "$PORT" >/dev/null 2>&1; then
   echo "==> Cluster up"
 fi
 
-PSQL="psql -h 127.0.0.1 -p $PORT -U postgres -v ON_ERROR_STOP=0 -q"
+PSQL="psql -h 127.0.0.1 -p $PORT -U postgres -v ON_ERROR_STOP=0 -A -t -q -A -t"
 
 echo "==> Running RLS policy tests"
 $PSQL -d postgres -f "$TESTS" 2>&1 | tee /tmp/landflow-rls.out

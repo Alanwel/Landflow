@@ -423,12 +423,6 @@ insert into rls_test.listings (id, seller_id, title, price, status) values
   ('aaaaaaaa-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Patrick land', 200, 'active'),
   ('aaaaaaaa-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'Amina sold land', 300, 'sold');
 
--- A listing used ONLY by the land-details tests in section 17, so those
--- assertions never depend on the state an earlier test left behind. It
--- starts with no tenure and no documents.
-insert into rls_test.listings (id, seller_id, title, price, status) values
-  ('aaaaaaaa-0000-0000-0000-000000000005', '11111111-1111-1111-1111-111111111111', 'Amina titled land', 500, 'active');
-
 -- The sold listing carries a tenure, so the tests can prove that a visitor
 -- cannot read it while an operator can.
 update rls_test.listings
@@ -1290,7 +1284,16 @@ select is(
 --
 -- Every assertion uses listing ...005, which nothing else in the suite
 -- touches.
+--
+-- The row is created HERE and not in the setup block, and that matters: the
+-- earlier tests assert on HOW MANY listings exist ("the operator sees all 4
+-- listings", "anon sees exactly the 2 ACTIVE listings"), so a fifth row
+-- added at setup time breaks them. This section runs last, so nothing
+-- after it can be affected either.
 -- ---------------------------------------------------------------------------
+
+insert into rls_test.listings (id, seller_id, title, price, status) values
+  ('aaaaaaaa-0000-0000-0000-000000000005', '11111111-1111-1111-1111-111111111111', 'Amina titled land', 500, 'active');
 
 -- The owner states the tenure, the size and the documents.
 set local role authenticated;
@@ -1322,13 +1325,17 @@ select is(
 );
 
 -- A stranger cannot change any of it.
+--
+-- NOTE THE SEMANTICS: RLS filters a blocked UPDATE to ZERO ROWS. It does
+-- NOT raise a permission error -- Postgres reports no error at all, the
+-- statement just affects nothing. So the assertion is "the statement
+-- succeeds and changes nothing", NOT "it throws". Asking for a 42501 here
+-- would fail against a perfectly correct policy.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333"}', true);
-select throws_ok(
+select lives_ok(
   'update rls_test.listings set land_tenure = ''freehold'' where id = ''aaaaaaaa-0000-0000-0000-000000000005''',
-  '42501',
-  null,
-  'a stranger cannot change the tenure on land that is not theirs'
+  'a stranger updating the tenure is filtered to 0 rows instead of erroring'
 );
 reset role;
 select is(
