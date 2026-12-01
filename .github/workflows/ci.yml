@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -27,6 +28,25 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      # WHY THIS STEP EXISTS
+      #   `next-env.d.ts` is git-ignored on purpose — Next regenerates it.
+      #   But it is the file that declares the `LayoutProps` global and the
+      #   route types, so on a FRESH checkout `tsc --noEmit` cannot find
+      #   them and fails with:
+      #
+      #       app/layout.tsx(37,50): error TS2304:
+      #         Cannot find name 'LayoutProps'.
+      #
+      #   That is exactly how CI failed on every commit between 9 Nov and
+      #   1 Dec 2026 — a red build badge that had nothing to do with the
+      #   code being tested.
+      #
+      #   `next typegen` writes next-env.d.ts and the route types WITHOUT
+      #   running a full build, so it is fast enough to sit before the
+      #   type-check. (Next 16 has the command; Next 15 did not.)
+      - name: Generate types
+        run: npx next typegen
 
       - name: Type-check
         run: npx tsc --noEmit

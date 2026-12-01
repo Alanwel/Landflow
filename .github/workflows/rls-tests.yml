@@ -1,3 +1,4 @@
+
 name: RLS policy tests
 
 on:
@@ -14,6 +15,8 @@ jobs:
     services:
       postgres:
         image: postgres:15
+        # The id is what lets a step reach this container with `docker exec`.
+        id: postgres
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -27,14 +30,68 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install PostgreSQL client + pgtap
+      # THE CLIENT (psql) CAN RUN ANYWHERE. THE EXTENSION CANNOT.
+      #
+      #   pgTAP is an EXTENSION, and `create extension pgtap` runs on the
+      #   SERVER — which is the postgres:15 container. So that is where the
+      #   extension files have to be installed.
+      #
+      #   The old workflow installed `postgresql-15-pgtap` ON THE RUNNER,
+      #   which was wrong twice over:
+      #     1. ubuntu-latest no longer ships postgresql-15-pgtap in its
+      #        default apt repositories, so `apt-get install` FAILED and
+      #        the job died before the suite ever ran — on every commit
+      #        since 9 Nov 2026;
+      #     2. even when it succeeded, the files were on the wrong machine.
+      #
+      #   The official postgres image already carries the PGDG apt
+      #   repository, so this normally takes one apt-get. The fallback adds
+      #   that repository explicitly in case the image ever changes.
+      - name: Install the PostgreSQL client on the runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client postgresql-15-pgtap
+          sudo apt-get install -y -qq postgresql-client
 
-      - name: Run the RLS policy suite
-        env:
-          PGPASSWORD: postgres
+      - name: Install pgTAP in the database container
         run: |
-          psql "host=localhost port=5432 user=postgres dbname=postgres" \
-            -v ON_ERROR_STOP=0 -f supabase/rls-tests.sql
+          docker exec -u root postgres bash -c '
+            apt-get update -qq
+            if ! apt-get install -y -qq postgresql-15-pgtap; then
+              apt-get install -y -qq curl ca-certificates gnupg
+              curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+                | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg
+              echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+                > /etc/apt/sources.list.d/pgdg.list
+              apt-get update -qq
+              apt-get install -y -qq postgresql-15-pgtap
+            fi
+          '
+
+      # The same psql invocation the local script uses, so the output format
+      # is identical and the TAP lines can be counted the same way.
+      - name: Run the RLS policy suite
+        run: |
+          psql "host=127.0.0.1 port=5432 user=postgres dbname=postgres" \
+            -v ON_ERROR_STOP=0 -q -f supabase/rls-tests.sql 2>&1 | tee /tmp/landflow-rls.out
+
+      # Counting the TAP lines is the only way to know the suite actually
+      # RAN. psql exits 0 even when a statement fails, and a suite that
+      # dies early produces no "not ok" lines at all — just silence.
+      - name: Check the assertions
+        run: |
+          PASS=$(grep -cE '^ok [0-9]+' /tmp/landflow-rls.out || true)
+          FAIL=$(grep -cE '^not ok [0-9]+' /tmp/landflow-rls.out || true)
+          PASS=${PASS:-0}; FAIL=${FAIL:-0}
+          echo "==================================="
+          echo "  passed: ${PASS}   failed: ${FAIL}"
+          echo "==================================="
+          if [ "${FAIL}" -gt 0 ]; then
+            echo "FAILED — see the 'not ok' lines above."
+            grep -E '^not ok [0-9]+' /tmp/landflow-rls.out || true
+            exit 1
+          fi
+          if [ "${PASS}" -ne 103 ]; then
+            echo "The suite did not run properly: expected 103 passing assertions, got ${PASS}."
+            exit 1
+          fi
+          echo "All 103 RLS policy assertions passed."
