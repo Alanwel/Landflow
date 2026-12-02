@@ -33,7 +33,7 @@ export default function BrandMark({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect x="10.5" y="11" width="7" height="6.5" rx="1.2" fill="#ffffff" />
+      <rect x="10" y="10.5" width="8" height="7.5" rx="1.4" fill="#ffffff" />
     </svg>
   );
 }
