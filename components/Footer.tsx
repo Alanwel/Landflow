@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
+import BrandMark from "@/components/BrandMark";
 import FooterYear from "@/components/FooterYear";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,9 +40,7 @@ export default function Footer() {
       <div className="page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-700 text-sm font-bold text-white">
-              LF
-            </span>
+            <BrandMark className="h-8 w-8" />
             <span className="text-lg font-bold tracking-tight text-ink-900">
               Land<span className="text-brand-700">Flow</span>
             </span>

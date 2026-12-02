@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
+import BrandMark from "@/components/BrandMark";
 import MobileNav from "@/components/MobileNav";
 import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin";
@@ -26,9 +27,7 @@ export default function Nav() {
       <nav className="page flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-700 text-sm font-bold text-white">
-              LF
-            </span>
+            <BrandMark className="h-8 w-8" />
             <span className="text-lg font-bold tracking-tight text-ink-900">
               Land<span className="text-brand-700">Flow</span>
             </span>
