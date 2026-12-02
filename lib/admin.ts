@@ -15,14 +15,15 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { DataError, unwrap, unwrapMaybe } from "@/lib/db";
-import { PHOTO_BUCKET } from "@/lib/photos";
-import { decorate, normaliseEnquiry } from "@/lib/data";
-import type { Enquiry, EnquiryRow } from "@/lib/data";
+import { DataError, isMissingSchema, unwrap, unwrapMaybe } from "@/lib/db";
+import { BANNER_BUCKET, PHOTO_BUCKET, PHOTO_MAX_BYTES, PHOTO_TYPES } from "@/lib/photos";
+import { decorate, normaliseEnquiry, toBanner } from "@/lib/data";
+import type { BannerRow, Enquiry, EnquiryRow } from "@/lib/data";
 import type {
   AdminStats,
   AdminUser,
   Listing,
+  ListingBanner,
   ListingStatus,
 } from "@/lib/types";
 
@@ -362,8 +363,320 @@ export async function adminDeleteUser(userId: string): Promise<void> {
 }
 
 /* -------------------------------------------------------------------------- */
+/* The homepage banner and the hot-deals strip                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Every banner, on or off, so the admin panel can manage them.
+ *
+ * The "ready" flag says whether the migration has been run. When it has
+ * not, the panel says so instead of pretending the site has no banners.
+ */
+export async function getAdminBanners(): Promise<{
+  banners: ListingBanner[];
+  ready: boolean;
+}> {
+  const supabase = await createClient();
+
+  const result = await supabase
+    .from("listing_banners")
+    .select(
+      "id, title, subtitle, eyebrow, image_url, image_path, link_href, link_label, is_active, sort_order, starts_at, ends_at",
+    )
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (result.error) {
+    if (isMissingSchema(result.error)) return { banners: [], ready: false };
+    throw new DataError(
+      `Could not load the banners: ${result.error.message}`,
+      { code: result.error.code ?? "DATA_ERROR" },
+    );
+  }
+
+  return {
+    banners: (result.data as BannerRow[]).map(toBanner),
+    ready: true,
+  };
+}
+
+/**
+ * Create a banner, or replace one that already exists.
+ *
+ * This goes through a SECURITY DEFINER function rather than a table write,
+ * because the banner table has no INSERT, UPDATE or DELETE policy at all.
+ * The function checks is_admin() itself.
+ */
+export async function adminUpsertBanner(input: {
+  id?: string | null;
+  title: string;
+  subtitle: string;
+  eyebrow: string;
+  imageUrl: string;
+  imagePath: string;
+  linkHref: string;
+  linkLabel: string;
+  isActive: boolean;
+  sortOrder: number;
+  startsAt: string | null;
+  endsAt: string | null;
+}): Promise<{ id: string }> {
+  const supabase = await createClient();
+
+  const result = await supabase.rpc("admin_upsert_banner", {
+    p_id: input.id ?? null,
+    p_title: input.title,
+    p_subtitle: input.subtitle,
+    p_eyebrow: input.eyebrow,
+    p_image_url: input.imageUrl,
+    p_image_path: input.imagePath,
+    p_link_href: input.linkHref,
+    p_link_label: input.linkLabel,
+    p_is_active: input.isActive,
+    p_sort_order: input.sortOrder,
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+  });
+
+  if (result.error) {
+    throw bannerError("save the banner", result.error);
+  }
+
+  const id = typeof result.data === "string" ? result.data : input.id;
+  if (!id) {
+    throw new DataError(
+      "The banner was saved but the database did not say which one.",
+    );
+  }
+  return { id };
+}
+
+/**
+ * Remove a banner row.
+ *
+ * The PHOTO is removed separately, by the caller, which knows the path.
+ * The order is row first, file second: a file that outlives its row is an
+ * orphan nobody sees, but a row whose file is gone is a broken image.
+ */
+export async function adminDeleteBanner(bannerId: string): Promise<void> {
+  const supabase = await createClient();
+
+  const result = await supabase.rpc("admin_delete_banner", {
+    p_id: bannerId,
+  });
+
+  if (result.error) {
+    throw bannerError("remove the banner", result.error);
+  }
+}
+
+/**
+ * Feature a listing in the hot-deals strip, or take it out.
+ *
+ * The three deal columns are not in the authenticated UPDATE grant, so
+ * this function is the only way to change them. That is what stops a
+ * seller promoting their own land into the strip.
+ */
+export async function adminSetListingDeal(
+  listingId: string,
+  isDeal: boolean,
+  label: string | null,
+  expiresAt: string | null,
+): Promise<void> {
+  const supabase = await createClient();
+
+  const result = await supabase.rpc("admin_set_listing_deal", {
+    p_listing_id: listingId,
+    p_is_deal: isDeal,
+    p_label: label,
+    p_expires_at: expiresAt,
+  });
+
+  if (result.error) {
+    throw bannerError("update the listing", result.error);
+  }
+}
+
+/**
+ * Upload the photo for a banner.
+ *
+ * Same rules as a listing photo: the type and the size are checked here,
+ * the bucket checks them again, and the file goes into a folder named
+ * after the uploader's id, because the storage policy demands it.
+ */
+export async function uploadBannerPhoto(
+  userId: string,
+  file: File,
+): Promise<{ url: string; path: string }> {
+  if (!PHOTO_TYPES.includes(file.type)) {
+    throw new DataError(
+      "Upload a JPG, PNG or WebP image — that file type is not accepted.",
+      { status: 400 },
+    );
+  }
+  if (file.size > PHOTO_MAX_BYTES) {
+    throw new DataError("That photo is larger than 5MB. Please shrink it.", {
+      status: 400,
+    });
+  }
+
+  const supabase = await createClient();
+
+  const extension = (file.name.split(".").pop() ?? "jpg").toLowerCase();
+  const path = `${userId}/banners/${crypto.randomUUID()}.${extension}`;
+
+  const uploaded = await supabase.storage
+    .from(BANNER_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+
+  if (uploaded.error) {
+    throw new DataError(
+      `Could not upload the banner photo: ${uploaded.error.message}`,
+    );
+  }
+
+  const { data: publicUrl } = supabase.storage
+    .from(BANNER_BUCKET)
+    .getPublicUrl(path);
+
+  return { url: publicUrl.publicUrl, path };
+}
+
+/** Remove a banner photo from Storage. */
+export async function deleteBannerPhoto(path: string): Promise<void> {
+  if (!path) return;
+
+  const supabase = await createClient();
+  await supabase.storage.from(BANNER_BUCKET).remove([path]);
+}
+
+/**
+ * The listings the admin can feature.
+ *
+ * Only ACTIVE land, because a hidden or sold listing has no business in
+ * the strip. The deals come first, then the newest.
+ */
+export async function getAdminDealListings(): Promise<{
+  listings: AdminDealListing[];
+  ready: boolean;
+}> {
+  const supabase = await createClient();
+
+  const result = await supabase
+    .from("listings")
+    .select(
+      "id, title, price, location, region, status, is_deal, deal_label, deal_expires_at",
+    )
+    .eq("status", "active")
+    .order("is_deal", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(60);
+
+  if (result.error) {
+    if (isMissingSchema(result.error)) return { listings: [], ready: false };
+    throw new DataError(
+      `Could not load the listings: ${result.error.message}`,
+      { code: result.error.code ?? "DATA_ERROR" },
+    );
+  }
+
+  const rows = result.data as DealListingRow[];
+
+  // One query for the cover photos of the whole list, not one per row.
+  const covers = await loadCoverUrls(rows.map((r) => r.id));
+
+  return {
+    listings: rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      price: r.price,
+      location: r.location,
+      region: r.region,
+      coverUrl: covers.get(r.id) ?? null,
+      isDeal: r.is_deal,
+      dealLabel: r.deal_label,
+      dealExpiresAt: r.deal_expires_at,
+    })),
+    ready: true,
+  };
+}
+
+/** listing id -> the URL of its first photo. */
+async function loadCoverUrls(
+  listingIds: string[],
+): Promise<Map<string, string>> {
+  const covers = new Map<string, string>();
+  if (listingIds.length === 0) return covers;
+
+  const supabase = await createClient();
+  const rows = unwrap(
+    "load the listing photos",
+    await supabase
+      .from("listing_photos")
+      .select("listing_id, url")
+      .in("listing_id", listingIds)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true }),
+  );
+
+  for (const row of rows as { listing_id: string; url: string }[]) {
+    if (!covers.has(row.listing_id)) covers.set(row.listing_id, row.url);
+  }
+
+  return covers;
+}
+
+/**
+ * Turn a database error into something the admin can act on.
+ *
+ * The banner tables and the deal columns arrive with a migration. If they
+ * are not there yet, the answer is not "you are not allowed" -- it is
+ * "run the SQL".
+ */
+function bannerError(
+  what: string,
+  error: { code?: string; message: string },
+): DataError {
+  if (isMissingSchema(error)) {
+    return new DataError(
+      "The banner tables have not been created yet. Run the migration SQL in the Supabase SQL editor, then reload this page.",
+      { code: error.code ?? "MIGRATION_MISSING", status: 501 },
+    );
+  }
+  return new DataError(`Could not ${what}: ${error.message}`, {
+    code: error.code ?? "DATA_ERROR",
+    status: error.code === "42501" ? 403 : 500,
+  });
+}
+
+/* -------------------------------------------------------------------------- */
 /* Types                                                                       */
 /* -------------------------------------------------------------------------- */
+
+type DealListingRow = {
+  id: string;
+  title: string;
+  price: number;
+  location: string;
+  region: string;
+  status: string;
+  is_deal: boolean;
+  deal_label: string | null;
+  deal_expires_at: string | null;
+};
+
+/** A listing as the hot-deals editor sees it. */
+export interface AdminDealListing {
+  id: string;
+  title: string;
+  price: number;
+  location: string;
+  region: string;
+  coverUrl: string | null;
+  isDeal: boolean;
+  dealLabel: string | null;
+  dealExpiresAt: string | null;
+}
 
 type ProfileRow = {
   id: string;

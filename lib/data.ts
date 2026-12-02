@@ -17,10 +17,11 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { DataError, unwrap, unwrapMaybe } from "@/lib/db";
+import { DataError, isMissingSchema, unwrap, unwrapMaybe } from "@/lib/db";
 import { PHOTO_BUCKET, PHOTO_MAX_BYTES, PHOTO_TYPES } from "@/lib/photos";
 import type {
   Listing,
+  ListingBanner,
   ListingFilters,
   ListingPhoto,
   ListingStatus,
@@ -33,6 +34,126 @@ import type {
 
 const LISTING_COLUMNS =
   "id, title, description, price, location, region, land_type, land_tenure, plot_size, documents, status, seller_id, created_at";
+
+/** The same listing, plus the three hot-deal columns. */
+const DEAL_LISTING_COLUMNS =
+  LISTING_COLUMNS + ", is_deal, deal_label, deal_expires_at";
+
+/** The columns of a homepage banner. */
+const BANNER_COLUMNS =
+  "id, title, subtitle, eyebrow, image_url, image_path, link_href, link_label, is_active, sort_order, starts_at, ends_at";
+
+/* -------------------------------------------------------------------------- */
+/* The homepage banner and the hot-deals strip                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The banners that are showing on the homepage right now.
+ *
+ * The DATABASE decides which ones those are. The read policy only lets a
+ * banner through when it is switched on AND inside its date window, so
+ * this function does not filter anything itself -- it just asks, and the
+ * rows that come back are the rows the policy allows.
+ *
+ * If the migration has not been run yet the table is not there, and the
+ * answer is "no banners". The homepage falls back to the text hero. It
+ * must not fall over.
+ */
+export async function getActiveBanners(): Promise<ListingBanner[]> {
+  const supabase = await createClient();
+
+  const result = await supabase
+    .from("listing_banners")
+    .select(BANNER_COLUMNS)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+    .limit(6);
+
+  // 42P01 = the table does not exist yet. That is "no banners", not a crash.
+  if (result.error && isMissingSchema(result.error)) return [];
+
+  const rows = unwrap("load the homepage banner", result);
+  return (rows as BannerRow[]).map(toBanner);
+}
+
+/**
+ * The listings in the "hot deals" strip.
+ *
+ * A deal is a listing the admin has switched on. It can also have an
+ * expiry -- a "reduced, this week only" promotion that ends by itself.
+ *
+ * Same fault tolerance as the banners: before the migration there are no
+ * deal columns, so there are no hot deals.
+ */
+export async function getHotDeals(limit = 8): Promise<Listing[]> {
+  const supabase = await createClient();
+
+  const now = new Date().toISOString();
+
+  const result = await supabase
+    .from("listings")
+    .select(DEAL_LISTING_COLUMNS)
+    .eq("status", "active")
+    .eq("is_deal", true)
+    // A deal with no expiry date runs until it is switched off.
+    .or(`deal_expires_at.is.null,deal_expires_at.gt.${now}`)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (result.error && isMissingSchema(result.error)) return [];
+
+  const rows = unwrap("load the hot deals", result);
+  // The column list is built at runtime, so PostgREST cannot type the
+  // rows for us. The shape is fixed by DEAL_LISTING_COLUMNS above.
+  return decorate(rows as unknown as Listing[]);
+}
+
+/**
+ * Which of these listings are hot deals?
+ *
+ * One query for the whole page, not one per card. The answer is a map
+ * because that is what a card needs -- "is this one a deal, and what does
+ * it say?" -- without another round trip.
+ */
+async function loadDealFlags(
+  listingIds: string[],
+): Promise<Map<string, { label: string | null; expiresAt: string | null }>> {
+  const flags = new Map<
+    string,
+    { label: string | null; expiresAt: string | null }
+  >();
+  if (listingIds.length === 0) return flags;
+
+  const supabase = await createClient();
+  const result = await supabase
+    .from("listings")
+    .select("id, deal_label, deal_expires_at")
+    .in("id", listingIds)
+    .eq("is_deal", true);
+
+  if (result.error) {
+    if (isMissingSchema(result.error)) return flags;
+    throw new DataError(
+      `Could not load the hot deals: ${result.error.message}`,
+      { code: result.error.code ?? "DATA_ERROR" },
+    );
+  }
+
+  const now = Date.now();
+  for (const row of (result.data ?? []) as DealFlagRow[]) {
+    // An expired deal is not a deal any more, even if nobody has
+    // switched it off yet.
+    if (row.deal_expires_at && new Date(row.deal_expires_at).getTime() < now) {
+      continue;
+    }
+    flags.set(row.id, {
+      label: row.deal_label ?? null,
+      expiresAt: row.deal_expires_at ?? null,
+    });
+  }
+
+  return flags;
+}
 
 export async function getListings(
   filters: ListingFilters = {},
@@ -183,14 +304,18 @@ async function attachSellers(listings: Listing[]): Promise<Listing[]> {
 export async function decorate(listings: Listing[]): Promise<Listing[]> {
   if (listings.length === 0) return listings;
 
-  const [withSellers, coverByListing] = await Promise.all([
+  const [withSellers, coverByListing, dealFlags] = await Promise.all([
     attachSellers(listings),
     loadCoverPhotos(listings.map((l) => l.id)),
+    loadDealFlags(listings.map((l) => l.id)),
   ]);
 
   return withSellers.map((l) => ({
     ...l,
     coverUrl: coverByListing.get(l.id) ?? null,
+    isDeal: dealFlags.has(l.id),
+    dealLabel: dealFlags.get(l.id)?.label ?? null,
+    dealExpiresAt: dealFlags.get(l.id)?.expiresAt ?? null,
   }));
 }
 
@@ -712,6 +837,45 @@ export async function setListingModeration(
 /* -------------------------------------------------------------------------- */
 /* Types                                                                       */
 /* -------------------------------------------------------------------------- */
+
+export type BannerRow = {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  eyebrow: string | null;
+  image_url: string;
+  image_path: string | null;
+  link_href: string | null;
+  link_label: string | null;
+  is_active: boolean;
+  sort_order: number;
+  starts_at: string | null;
+  ends_at: string | null;
+};
+
+type DealFlagRow = {
+  id: string;
+  deal_label: string | null;
+  deal_expires_at: string | null;
+};
+
+/** A banner row as the app sees it. */
+export function toBanner(row: BannerRow): ListingBanner {
+  return {
+    id: row.id,
+    title: row.title,
+    subtitle: row.subtitle ?? "",
+    eyebrow: row.eyebrow ?? "",
+    imageUrl: row.image_url,
+    imagePath: row.image_path ?? "",
+    linkHref: row.link_href ?? "",
+    linkLabel: row.link_label ?? "",
+    isActive: row.is_active,
+    sortOrder: row.sort_order,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+  };
+}
 
 type PhotoRow = {
   id: string;

@@ -204,6 +204,36 @@ export interface Listing {
   seller?: Seller | null;
   /** The first photo of the listing, if it has one. */
   coverUrl?: string | null;
+  /** Is this listing in the homepage "hot deals" strip? */
+  isDeal?: boolean;
+  /** The short note shown on the card, e.g. "Price reduced". */
+  dealLabel?: string | null;
+  /** When the deal runs out. NULL means it runs until it is switched off. */
+  dealExpiresAt?: string | null;
+}
+
+/**
+ * One photo banner at the top of the homepage.
+ *
+ * The admin panel writes these. The DATABASE decides which ones the public
+ * sees: the read policy only lets a banner through when it is switched on
+ * and inside its date window.
+ */
+export interface ListingBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  eyebrow: string;
+  imageUrl: string;
+  /** Where the photo lives in Storage, so the file can be deleted later. */
+  imagePath: string;
+  /** Where the button goes. Empty means "browse the listings". */
+  linkHref: string;
+  linkLabel: string;
+  isActive: boolean;
+  sortOrder: number;
+  startsAt: string | null;
+  endsAt: string | null;
 }
 
 /** One picture attached to a listing. */

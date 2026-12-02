@@ -3,9 +3,12 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 
 import FilterBar from "@/components/FilterBar";
+import HeroBanner from "@/components/HeroBanner";
+import HotDeals from "@/components/HotDeals";
 import ListingGrid from "@/components/ListingGrid";
 import WhatsAppRequest from "@/components/WhatsAppRequest";
 import { CardSkeleton } from "@/components/States";
+import { getActiveBanners, getHotDeals } from "@/lib/data";
 import {
   LAND_TYPE_BLURBS,
   LAND_TYPE_LABELS,
@@ -22,66 +25,20 @@ export default function Home({
   return (
     <>
       {/* Hero ------------------------------------------------------- */}
-      <section className="border-b border-black/8 bg-white">
-        <div className="page grid gap-10 py-14 sm:py-20 lg:grid-cols-12 lg:items-center">
-          <div className="lg:col-span-7">
-            <p className="eyebrow">Land for sale in Uganda</p>
-            <h1 className="mt-4 text-4xl font-bold tracking-tight text-ink-900 sm:text-5xl lg:text-6xl lg:leading-[1.05]">
-              Find the right land.
-              <br />
-              <span className="text-brand-700">Talk to the owner.</span>
-            </h1>
-            <p className="lede">
-              Plots, farms and commercial land across every region of Uganda —
-              listed by the people who own them. Browse without an account, save
-              what you like, and send your questions straight to the seller.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#listings" className="btn btn-primary">
-                Browse land
-              </a>
-              <Link href="/list-your-land" className="btn btn-secondary">
-                Post your land
-              </Link>
-            </div>
-            <ul className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-500">
-              <li>No fees to browse</li>
-              <li>·</li>
-              <li>No middlemen</li>
-              <li>·</li>
-              <li>Direct to the seller</li>
-            </ul>
-          </div>
+      {/*
+        The hero is a request read -- the banners live in the database --
+        so it has to sit inside a Suspense boundary with cache components
+        on. The fallback is the same shape as the real thing, so nothing
+        jumps when the banner arrives.
+      */}
+      <Suspense fallback={<HeroFallback />}>
+        <HomeHero />
+      </Suspense>
 
-          <div className="lg:col-span-5">
-            <div className="card card-pad">
-              <h2 className="text-sm font-semibold text-ink-900">
-                Browse by type of land
-              </h2>
-              <ul className="mt-4 divide-y divide-black/8">
-                {LAND_TYPES.map((type) => (
-                  <li key={type}>
-                    <Link
-                      href={`/?type=${type}`}
-                      className="group flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
-                    >
-                      <span>
-                        <span className="block font-medium text-ink-900 group-hover:text-brand-700">
-                          {LAND_TYPE_LABELS[type]}
-                        </span>
-                        <span className="mt-0.5 block text-sm text-ink-500">
-                          {LAND_TYPE_BLURBS[type]}
-                        </span>
-                      </span>
-                      <span className="mt-1 shrink-0 text-brand-700">→</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Hot deals -------------------------------------------------- */}
+      <Suspense fallback={null}>
+        <HotDealsSection />
+      </Suspense>
 
       {/* The marketplace -------------------------------------------- */}
       <section id="listings" className="page scroll-mt-20 py-12">
@@ -233,5 +190,149 @@ async function Marketplace({
         <ListingGrid filters={filters} />
       </div>
     </>
+  );
+}
+
+/**
+ * The hero.
+ *
+ * The banners live in the database, so this is a request read and it has
+ * to sit inside a Suspense boundary (which is why it is its own
+ * component). When the admin has not put a banner up -- or the migration
+ * has not been run yet -- the text hero is used instead. The site must
+ * look right either way.
+ */
+async function HomeHero() {
+  await connection();
+
+  const banners = await getActiveBanners();
+
+  if (banners.length > 0) {
+    return (
+      <>
+        <HeroBanner banners={banners} />
+        <TypeStrip />
+      </>
+    );
+  }
+
+  return <TextHero />;
+}
+
+/**
+ * The hot-deals strip.
+ *
+ * Nothing is rendered until an admin features a listing, so a new site
+ * does not show an empty band with a heading over it.
+ */
+async function HotDealsSection() {
+  await connection();
+
+  const deals = await getHotDeals();
+  return <HotDeals deals={deals} />;
+}
+
+/**
+ * The placeholder shown while the banner is being fetched.
+ *
+ * It is the same height as the banner, so the page does not jump when the
+ * real one arrives.
+ */
+function HeroFallback() {
+  return (
+    <div className="min-h-[26rem] bg-sand-100 sm:min-h-[30rem] lg:min-h-[34rem]" />
+  );
+}
+
+/** The hero as it is when there is no banner: words and a shortcut list. */
+function TextHero() {
+  return (
+    <section className="border-b border-black/8 bg-white">
+      <div className="page grid min-h-[26rem] gap-10 py-14 sm:min-h-[30rem] sm:py-20 lg:min-h-[34rem] lg:grid-cols-12 lg:items-center">
+        <div className="lg:col-span-7">
+          <p className="eyebrow">Land for sale in Uganda</p>
+          <h1 className="mt-4 text-4xl font-bold tracking-tight text-ink-900 sm:text-5xl lg:text-6xl lg:leading-[1.05]">
+            Find the right land.
+            <br />
+            <span className="text-brand-700">Talk to the owner.</span>
+          </h1>
+          <p className="lede">
+            Plots, farms and commercial land across every region of Uganda —
+            listed by the people who own them. Browse without an account, save
+            what you like, and send your questions straight to the seller.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href="#listings" className="btn btn-primary">
+              Browse land
+            </a>
+            <Link href="/list-your-land" className="btn btn-secondary">
+              Post your land
+            </Link>
+          </div>
+          <ul className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-500">
+            <li>No fees to browse</li>
+            <li>·</li>
+            <li>No middlemen</li>
+            <li>·</li>
+            <li>Direct to the seller</li>
+          </ul>
+        </div>
+
+        <div className="lg:col-span-5">
+          <div className="card card-pad">
+            <h2 className="text-sm font-semibold text-ink-900">
+              Browse by type of land
+            </h2>
+            <ul className="mt-4 divide-y divide-black/8">
+              {LAND_TYPES.map((type) => (
+                <li key={type}>
+                  <Link
+                    href={"/?type=" + type}
+                    className="group flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                  >
+                    <span>
+                      <span className="block font-medium text-ink-900 group-hover:text-brand-700">
+                        {LAND_TYPE_LABELS[type]}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-ink-500">
+                        {LAND_TYPE_BLURBS[type]}
+                      </span>
+                    </span>
+                    <span className="mt-1 shrink-0 text-brand-700">→</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The land types as a row of links.
+ *
+ * This is what sits under the photo banner, in place of the bigger card
+ * in the text hero.
+ */
+function TypeStrip() {
+  return (
+    <div className="border-b border-black/8 bg-white">
+      <div className="page py-6">
+        <p className="text-xs font-semibold tracking-wide text-ink-500 uppercase">
+          Browse by type of land
+        </p>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {LAND_TYPES.map((type) => (
+            <li key={type}>
+              <Link href={"/?type=" + type} className="btn btn-sm btn-secondary">
+                {LAND_TYPE_LABELS[type]}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }

@@ -20,14 +20,19 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { DataError, toMessage } from "@/lib/db";
 import {
+  adminDeleteBanner,
   adminDeleteEnquiry,
   adminDeleteListing,
   adminDeleteUser,
   adminSetBan,
   adminSetEnquiryStatus,
+  adminSetListingDeal,
   adminSetRole,
   adminUpdateListing,
+  adminUpsertBanner,
+  deleteBannerPhoto,
   isAdmin,
+  uploadBannerPhoto,
 } from "@/lib/admin";
 import {
   createListing,
@@ -41,11 +46,13 @@ import {
   setListingStatus,
 } from "@/lib/data";
 import {
+  bannerSchema,
   enquirySchema,
   enquiryStatusSchema,
   fieldErrors,
   listingSchema,
 } from "@/lib/validation";
+import { toIsoOrNull } from "@/lib/datetime";
 import type { ListingStatus } from "@/lib/types";
 import type { FormState } from "@/lib/form-state";
 
@@ -454,6 +461,163 @@ export async function adminDeleteUserAction(
 
   revalidatePath("/admin");
   return { status: "success", message: "Account deleted.", fieldErrors: {} };
+}
+
+
+/* -------------------------------------------------------------------------- */
+/* The homepage banner and the hot-deals strip                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Save a banner: the photo, the words, the button, and whether it is on.
+ *
+ * The photo can be a new upload or the one already on the banner. If it is
+ * a new one, the old file is left in the bucket -- it is invisible, and
+ * deleting it here would risk deleting the photo of a banner that has
+ * meanwhile been edited by somebody else.
+ */
+export async function adminSaveBannerAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireUser("/admin?tab=banner");
+
+  // A COURTESY check, not a security check. The database refuses the write
+  // either way -- admin_upsert_banner() checks is_admin() itself. This
+  // just saves the operator a confusing error.
+  if (!(await isAdmin(user.id))) {
+    return fail("Only the site admin can change the homepage banner.");
+  }
+
+  const parsed = bannerSchema.safeParse({
+    title: formData.get("title"),
+    subtitle: formData.get("subtitle") ?? "",
+    eyebrow: formData.get("eyebrow") ?? "",
+    linkHref: formData.get("linkHref") ?? "",
+    linkLabel: formData.get("linkLabel") ?? "",
+    sortOrder: formData.get("sortOrder") ?? 0,
+    startsAt: formData.get("startsAt") ?? "",
+    endsAt: formData.get("endsAt") ?? "",
+  });
+
+  if (!parsed.success) {
+    return fail("Please check the highlighted fields.", fieldErrors(parsed.error));
+  }
+
+  const bannerId = String(formData.get("bannerId") ?? "").trim() || null;
+  const isActive = formData.get("isActive") === "true";
+
+  // The photo: a new upload, or the one that is already there.
+  let imageUrl = String(formData.get("existingImageUrl") ?? "").trim();
+  let imagePath = String(formData.get("existingImagePath") ?? "").trim();
+
+  const file = formData.get("photo");
+  if (file instanceof File && file.size > 0) {
+    try {
+      const uploaded = await uploadBannerPhoto(user.id, file);
+      imageUrl = uploaded.url;
+      imagePath = uploaded.path;
+    } catch (error) {
+      return fail(toMessage(error, "That photo could not be uploaded."));
+    }
+  }
+
+  if (!imageUrl) {
+    return fail("The banner needs a photo. Choose a JPG, PNG or WebP image.");
+  }
+
+  try {
+    await adminUpsertBanner({
+      id: bannerId,
+      title: parsed.data.title,
+      subtitle: parsed.data.subtitle,
+      eyebrow: parsed.data.eyebrow,
+      imageUrl,
+      imagePath,
+      linkHref: parsed.data.linkHref,
+      linkLabel: parsed.data.linkLabel,
+      isActive,
+      sortOrder: parsed.data.sortOrder,
+      startsAt: toIsoOrNull(parsed.data.startsAt),
+      endsAt: toIsoOrNull(parsed.data.endsAt),
+    });
+  } catch (error) {
+    return fail(toMessage(error, "The banner could not be saved."));
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { status: "success", message: "Banner saved.", fieldErrors: {} };
+}
+
+/**
+ * Remove a banner and its photo.
+ *
+ * The row goes first, the file second. A file that outlives its row is an
+ * orphan nobody can see; a row whose file is gone is a broken image on
+ * the front page.
+ */
+export async function adminDeleteBannerAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireUser("/admin?tab=banner");
+
+  if (!(await isAdmin(user.id))) {
+    return fail("Only the site admin can change the homepage banner.");
+  }
+
+  const bannerId = String(formData.get("bannerId") ?? "");
+  const imagePath = String(formData.get("imagePath") ?? "");
+  if (!bannerId) return fail("That request was not valid.");
+
+  try {
+    await adminDeleteBanner(bannerId);
+  } catch (error) {
+    return fail(toMessage(error, "That banner could not be removed."));
+  }
+
+  await deleteBannerPhoto(imagePath);
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { status: "success", message: "Banner removed.", fieldErrors: {} };
+}
+
+/**
+ * Put a listing in the hot-deals strip, or take it out.
+ *
+ * The DATABASE decides who may do this: admin_set_listing_deal() checks
+ * is_operator() itself, and the deal columns are not in the column grant
+ * an ordinary user has. So a seller cannot promote their own land.
+ */
+export async function adminSetDealAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireUser("/admin?tab=banner");
+
+  const listingId = String(formData.get("listingId") ?? "");
+  if (!listingId) return fail("That request was not valid.");
+
+  const isDeal = formData.get("isDeal") === "true";
+  const label = String(formData.get("dealLabel") ?? "").trim().slice(0, 80);
+  const expiresAt = toIsoOrNull(String(formData.get("dealExpiresAt") ?? ""));
+
+  try {
+    await adminSetListingDeal(listingId, isDeal, label || null, expiresAt);
+  } catch (error) {
+    return fail(toMessage(error, "That listing could not be updated."));
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  return {
+    status: "success",
+    message: isDeal ? "Added to the hot deals." : "Removed from the hot deals.",
+    fieldErrors: {},
+  };
 }
 
 /* -------------------------------------------------------------------------- */

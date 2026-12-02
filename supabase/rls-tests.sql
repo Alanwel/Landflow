@@ -164,7 +164,12 @@ create table rls_test.listings (
   plot_size   text,
   documents   text[] not null default '{}'::text[]
     check (documents <@ array['title_deed','sale_agreement','survey','zoning',
-                             'consent_to_transfer','witnessed_agreement']::text[])
+                             'consent_to_transfer','witnessed_agreement']::text[]),
+  -- The hot-deals columns. They are deliberately NOT in the UPDATE grant
+  -- below: a seller must not be able to feature their own land.
+  is_deal         boolean not null default false,
+  deal_label      text,
+  deal_expires_at timestamptz
 );
 alter table rls_test.listings enable row level security;
 
@@ -370,9 +375,180 @@ create view rls_test.seller_public
   with (security_invoker = false)
   as select id, full_name, avatar_url from rls_test.profiles;
 
+-- ---------------------------------------------------------------------------
+-- listing_banners -- the homepage banner.
+--
+-- A miniature copy of the live table, with the same policies:
+--
+--   the public may read a banner that is switched ON and inside its date
+--   window; the admin may read them all; and NOBODY may write directly.
+--   The only doors are admin_upsert_banner() and admin_delete_banner(),
+--   which check is_admin() themselves.
+-- ---------------------------------------------------------------------------
+create table rls_test.listing_banners (
+  id          uuid primary key default gen_random_uuid(),
+  title       text not null,
+  subtitle    text not null default '',
+  eyebrow     text not null default '',
+  image_url   text not null,
+  image_path  text not null default '',
+  link_href   text not null default '',
+  link_label  text not null default '',
+  is_active   boolean not null default false,
+  sort_order  int not null default 0,
+  starts_at   timestamptz,
+  ends_at     timestamptz,
+  created_by  uuid references rls_test.profiles (id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+alter table rls_test.listing_banners enable row level security;
+
+create policy "listing_banners_public_read" on rls_test.listing_banners
+  for select to anon, authenticated
+  using (
+    is_active
+    and (starts_at is null or starts_at <= now())
+    and (ends_at is null or ends_at >= now())
+  );
+create policy "listing_banners_admin_read" on rls_test.listing_banners
+  for select to authenticated
+  using ((select rls_test.is_admin()));
+
+-- Create a banner, or replace one that already exists.
+create function rls_test.admin_upsert_banner(
+  p_id         uuid,
+  p_title      text,
+  p_subtitle   text,
+  p_eyebrow    text,
+  p_image_url  text,
+  p_image_path text,
+  p_link_href  text,
+  p_link_label text,
+  p_is_active  boolean,
+  p_sort_order int,
+  p_starts_at  timestamptz,
+  p_ends_at    timestamptz
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = rls_test
+as $fn$
+declare
+  v_id uuid;
+begin
+  if not rls_test.is_admin() then
+    raise exception 'Only an admin can change the homepage banner.'
+      using errcode = '42501';
+  end if;
+
+  if p_id is null then
+    insert into rls_test.listing_banners (
+      title, subtitle, eyebrow, image_url, image_path, link_href, link_label,
+      is_active, sort_order, starts_at, ends_at, created_by
+    ) values (
+      trim(p_title), coalesce(p_subtitle, ''), coalesce(p_eyebrow, ''),
+      p_image_url, coalesce(p_image_path, ''), coalesce(p_link_href, ''),
+      coalesce(p_link_label, ''), coalesce(p_is_active, false),
+      coalesce(p_sort_order, 0), p_starts_at, p_ends_at, auth.uid()
+    )
+    returning id into v_id;
+  else
+    update rls_test.listing_banners
+       set title       = trim(p_title),
+           subtitle    = coalesce(p_subtitle, ''),
+           eyebrow     = coalesce(p_eyebrow, ''),
+           image_url   = p_image_url,
+           image_path  = coalesce(p_image_path, ''),
+           link_href   = coalesce(p_link_href, ''),
+           link_label  = coalesce(p_link_label, ''),
+           is_active   = coalesce(p_is_active, false),
+           sort_order  = coalesce(p_sort_order, 0),
+           starts_at   = p_starts_at,
+           ends_at     = p_ends_at,
+           updated_at  = now()
+     where id = p_id
+    returning id into v_id;
+
+    if v_id is null then
+      raise exception 'That banner does not exist.' using errcode = 'P0002';
+    end if;
+  end if;
+
+  return v_id;
+end;
+$fn$;
+create function rls_test.admin_delete_banner(p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = rls_test
+as $fn$
+begin
+  if not rls_test.is_admin() then
+    raise exception 'Only an admin can change the homepage banner.'
+      using errcode = '42501';
+  end if;
+
+  delete from rls_test.listing_banners where id = p_id;
+
+  if not found then
+    raise exception 'That banner does not exist.' using errcode = 'P0002';
+  end if;
+end;
+$fn$;
+
+-- Feature a listing in the hot-deals strip, or take it out.
+create function rls_test.admin_set_listing_deal(
+  p_listing_id uuid,
+  p_is_deal     boolean,
+  p_label       text,
+  p_expires_at  timestamptz
+)
+returns void
+language plpgsql
+security definer
+set search_path = rls_test
+as $fn$
+begin
+  if not rls_test.is_operator() then
+    raise exception 'Only marketplace staff can feature a listing.'
+      using errcode = '42501';
+  end if;
+
+  update rls_test.listings
+     set is_deal = coalesce(p_is_deal, false),
+         deal_label = case
+           when coalesce(p_is_deal, false)
+             then nullif(trim(coalesce(p_label, '')), '')
+           else null
+         end,
+         deal_expires_at = case
+           when coalesce(p_is_deal, false) then p_expires_at
+           else null
+         end
+   where id = p_listing_id;
+
+  if not found then
+    raise exception 'That listing does not exist.' using errcode = 'P0002';
+  end if;
+end;
+$fn$;
+
 grant usage on schema rls_test to anon, authenticated;
 grant select on rls_test.listings to anon, authenticated;
-grant insert, update, delete on rls_test.listings to authenticated;
+grant insert, delete on rls_test.listings to authenticated;
+-- COLUMN-LEVEL UPDATE, exactly like the live table.
+--
+-- RLS says which ROWS you may write, not which COLUMNS. Without this, an
+-- operator could rewrite a listing's seller_id and take over somebody
+-- else's land, and a seller could feature their own land in the hot-deals
+-- strip. Neither column is on this list.
+revoke update on rls_test.listings from authenticated;
+grant update (
+  title, price, status, land_type, land_tenure, plot_size, documents
+) on rls_test.listings to authenticated;
 grant select on rls_test.seller_public to anon, authenticated;
 -- COLUMN-LEVEL GRANT. RLS says WHICH ROWS; it says nothing about WHICH
 -- COLUMNS. Without this, a user could edit their own profile row and set
@@ -394,6 +570,10 @@ grant execute on function rls_test.listing_seller(uuid) to anon, authenticated;
 grant select on rls_test.listing_photos to anon, authenticated;
 grant insert, update, delete on rls_test.listing_photos to authenticated;
 grant execute on function rls_test.is_operator() to anon, authenticated;
+grant select on rls_test.listing_banners to anon, authenticated;
+grant execute on function rls_test.admin_upsert_banner(uuid, text, text, text, text, text, text, text, boolean, int, timestamptz, timestamptz) to authenticated;
+grant execute on function rls_test.admin_delete_banner(uuid) to authenticated;
+grant execute on function rls_test.admin_set_listing_deal(uuid, boolean, text, timestamptz) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: two sellers with their own land, plus one stranger who owns
@@ -451,11 +631,24 @@ insert into rls_test.listing_enquiries
   ('eeeeeeee-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000003',
    '22222222-2222-2222-2222-222222222222', 'Patrick', 'patrick@example.com', 'Can I still view this?', 'new');
 
+
 -- ===========================================================================
 -- TESTS
 -- ===========================================================================
 
-select plan(103);
+-- Three banners: one showing, one switched off, one whose window has
+-- closed. The public must see exactly one of them.
+insert into rls_test.listing_banners
+  (id, title, image_url, is_active, sort_order) values
+  ('cccccccc-0000-0000-0000-000000000001', 'Live banner',    'https://example.test/live.jpg',    true,  1),
+  ('cccccccc-0000-0000-0000-000000000002', 'Hidden banner',  'https://example.test/hidden.jpg',  false, 2),
+  ('cccccccc-0000-0000-0000-000000000003', 'Expired banner', 'https://example.test/expired.jpg', true,  3);
+
+update rls_test.listing_banners
+   set ends_at = now() - interval '1 day'
+ where id = 'cccccccc-0000-0000-0000-000000000003';
+
+select plan(130);
 
 -- ===========================================================================
 -- 12. PHOTOS
@@ -1400,6 +1593,244 @@ select is(
   (select coalesce(array_length(documents,1),0) from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000005')::int,
   0::int,
   'and the document list is empty'
+);
+
+-- ===========================================================================
+-- 14. THE HOMEPAGE BANNER
+--
+-- The banner at the top of the homepage is written by the admin panel and
+-- read by everybody. The rules:
+--
+--   * the public sees a banner only when it is switched ON and inside its
+--     date window;
+--   * the admin sees them all, so a banner can be switched back on;
+--   * NOBODY writes to the table directly -- the only doors are the two
+--     SECURITY DEFINER functions, which check is_admin() themselves.
+-- ===========================================================================
+
+-- --- 14a. the public sees only the banner that is on ---------------------
+set local role anon;
+select set_config('request.jwt.claims', '{}', true);
+select is(
+  (select count(*)::int from rls_test.listing_banners),
+  1::int,
+  'anon sees exactly one banner'
+);
+select is_empty(
+  'select title from rls_test.listing_banners where title = ''Hidden banner''',
+  'anon cannot see a banner that is switched off'
+);
+select is_empty(
+  'select title from rls_test.listing_banners where title = ''Expired banner''',
+  'anon cannot see a banner whose window has closed'
+);
+reset role;
+
+-- --- 14b. a signed-in stranger sees the same one -------------------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333"}', true);
+select is(
+  (select count(*)::int from rls_test.listing_banners),
+  1::int,
+  'a signed-in stranger sees the same one banner'
+);
+reset role;
+
+-- --- 14c. the admin sees them all ---------------------------------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
+select is(
+  (select count(*)::int from rls_test.listing_banners),
+  3::int,
+  'an admin sees every banner, on or off'
+);
+reset role;
+
+-- --- 14d. nobody writes to the table directly ---------------------------
+set local role anon;
+select set_config('request.jwt.claims', '{}', true);
+select throws_ok(
+  'insert into rls_test.listing_banners (title, image_url) values (''Hacked'', ''https://example.test/hack.jpg'')',
+  '42501',
+  null,
+  'anon cannot insert a banner'
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333"}', true);
+select throws_ok(
+  'update rls_test.listing_banners set title = ''Hacked'' where id = ''cccccccc-0000-0000-0000-000000000001''',
+  '42501',
+  null,
+  'a stranger cannot rewrite a banner'
+);
+select throws_ok(
+  'delete from rls_test.listing_banners where id = ''cccccccc-0000-0000-0000-000000000001''',
+  '42501',
+  null,
+  'a stranger cannot delete a banner'
+);
+reset role;
+
+-- An operator is not an admin. The banner is the site owner's job.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333"}', true);
+select throws_ok(
+  'insert into rls_test.listing_banners (title, image_url) values (''Hacked'', ''https://example.test/hack.jpg'')',
+  '42501',
+  null,
+  'an operator cannot insert a banner either'
+);
+reset role;
+
+-- --- 14e. the functions refuse everybody but the admin -------------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333"}', true);
+select throws_ok(
+  'select rls_test.admin_upsert_banner(null, ''x'', '''', '''', ''https://example.test/x.jpg'', '''', '''', '''', true, 0, null, null)',
+  '42501',
+  null,
+  'a stranger cannot call admin_upsert_banner'
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
+select throws_ok(
+  'select rls_test.admin_upsert_banner(null, ''x'', '''', '''', ''https://example.test/x.jpg'', '''', '''', '''', true, 0, null, null)',
+  '42501',
+  null,
+  'a seller cannot call admin_upsert_banner'
+);
+reset role;
+
+-- --- 14f. the admin CAN write through the functions ----------------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
+select lives_ok(
+  'select rls_test.admin_upsert_banner(null, ''Admin banner'', '''', '''', ''https://example.test/admin.jpg'', '''', '''', '''', true, 0, null, null)',
+  'an admin can create a banner'
+);
+reset role;
+
+select is(
+  (select count(*)::int from rls_test.listing_banners where title = 'Admin banner'),
+  1::int,
+  'and the banner is there'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
+select lives_ok(
+  'select rls_test.admin_upsert_banner((select id from rls_test.listing_banners where title = ''Admin banner''), ''Edited banner'', '''', '''', ''https://example.test/admin.jpg'', '''', '''', '''', false, 2, null, null)',
+  'an admin can edit a banner'
+);
+reset role;
+
+select is(
+  (select title from rls_test.listing_banners where title = 'Edited banner'),
+  'Edited banner'::text,
+  'and the edit landed'
+);
+select is(
+  (select is_active from rls_test.listing_banners where title = 'Edited banner'),
+  false,
+  'and the banner was switched off'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
+select lives_ok(
+  'select rls_test.admin_delete_banner((select id from rls_test.listing_banners where title = ''Edited banner''))',
+  'an admin can delete a banner'
+);
+reset role;
+
+select is(
+  (select count(*)::int from rls_test.listing_banners where title = 'Edited banner'),
+  0::int,
+  'and the banner is gone'
+);
+
+-- ===========================================================================
+-- 15. THE HOT DEALS
+--
+-- A listing goes into the hot-deals strip through one function only. The
+-- three deal columns are not in the column-level UPDATE grant, so neither
+-- a seller nor an operator can set them by writing to the table.
+-- ===========================================================================
+
+-- --- 15a. the columns are out of reach of a direct write -----------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
+select throws_ok(
+  'update rls_test.listings set is_deal = true where id = ''aaaaaaaa-0000-0000-0000-000000000001''',
+  '42501',
+  null,
+  'a seller cannot feature their own listing in the hot deals'
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
+select throws_ok(
+  'update rls_test.listings set is_deal = true where id = ''aaaaaaaa-0000-0000-0000-000000000001''',
+  '42501',
+  null,
+  'an operator cannot feature a listing by writing to the table either'
+);
+reset role;
+
+-- --- 15b. the function refuses a stranger --------------------------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333"}', true);
+select throws_ok(
+  'select rls_test.admin_set_listing_deal(''aaaaaaaa-0000-0000-0000-000000000001'', true, ''Mine'', null)',
+  '42501',
+  null,
+  'a stranger cannot call admin_set_listing_deal'
+);
+reset role;
+
+-- --- 15c. an operator CAN feature a listing ------------------------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
+select lives_ok(
+  'select rls_test.admin_set_listing_deal(''aaaaaaaa-0000-0000-0000-000000000001'', true, ''Price reduced'', now() + interval ''7 days'')',
+  'an operator can feature a listing through the function'
+);
+reset role;
+
+select is(
+  (select is_deal from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  true,
+  'and the listing is a deal'
+);
+select is(
+  (select deal_label from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  'Price reduced'::text,
+  'and the label was stored'
+);
+
+-- --- 15d. taking it out clears the label and the expiry -----------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
+select lives_ok(
+  'select rls_test.admin_set_listing_deal(''aaaaaaaa-0000-0000-0000-000000000001'', false, '''', null)',
+  'an operator can take a listing out of the hot deals'
+);
+reset role;
+
+select is(
+  (select is_deal from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  false,
+  'and the listing is no longer a deal'
+);
+select is(
+  (select coalesce(deal_label, '') from rls_test.listings where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  ''::text,
+  'and the label was cleared'
 );
 
 select * from finish();

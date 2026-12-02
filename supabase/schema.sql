@@ -64,33 +64,6 @@ alter table public.profiles
   add column if not exists banned_at     timestamptz,
   add column if not exists email         text;
 
-drop policy if exists "profiles_select_own" on public.profiles;
-create policy "profiles_select_own"
-  on public.profiles for select
-  to authenticated
-  using ((select auth.uid()) = id);
-
-drop policy if exists "profiles_insert_own" on public.profiles;
-create policy "profiles_insert_own"
-  on public.profiles for insert
-  to authenticated
-  with check ((select auth.uid()) = id);
-
-drop policy if exists "profiles_update_own" on public.profiles;
-create policy "profiles_update_own"
-  on public.profiles for update
-  to authenticated
-  using ((select auth.uid()) = id and not (select public.is_banned()))
-  with check ((select auth.uid()) = id and not (select public.is_banned()));
-
-drop policy if exists "profiles_delete_own" on public.profiles;
-create policy "profiles_delete_own"
-  on public.profiles for delete
-  to authenticated
-  using ((select auth.uid()) = id);
-
-create index if not exists profiles_banned_idx on public.profiles (is_banned);
-
 -- ===========================================================================
 -- 1b. The roles and the ban.
 --
@@ -152,6 +125,34 @@ revoke all on function public.is_banned() from public;
 grant execute on function public.is_operator() to anon, authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.is_banned() to anon, authenticated;
+
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own"
+  on public.profiles for select
+  to authenticated
+  using ((select auth.uid()) = id);
+
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own"
+  on public.profiles for insert
+  to authenticated
+  with check ((select auth.uid()) = id);
+
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own"
+  on public.profiles for update
+  to authenticated
+  using ((select auth.uid()) = id and not (select public.is_banned()))
+  with check ((select auth.uid()) = id and not (select public.is_banned()));
+
+drop policy if exists "profiles_delete_own" on public.profiles;
+create policy "profiles_delete_own"
+  on public.profiles for delete
+  to authenticated
+  using ((select auth.uid()) = id);
+
+create index if not exists profiles_banned_idx on public.profiles (is_banned);
+
 
 -- ---------------------------------------------------------------------------
 -- The ban list.
@@ -412,6 +413,17 @@ create table if not exists public.listings (
                 check (documents <@ array['title_deed','sale_agreement','survey','zoning',
                                          'consent_to_transfer','witnessed_agreement']::text[]),
   status      text not null default 'active' check (status in ('active','sold','rented','hidden')),
+  -- The homepage "hot deals" strip.
+  --
+  -- Three columns, and they are deliberately NOT in the authenticated
+  -- UPDATE grant on listings. A seller must not be able to promote their
+  -- own land into the strip, and RLS cannot stop that -- it says which
+  -- ROWS you may write, not which COLUMNS. The only door is
+  -- admin_set_listing_deal(), a SECURITY DEFINER function that checks
+  -- is_operator() itself.
+  is_deal         boolean not null default false,
+  deal_label      text,
+  deal_expires_at timestamptz,
   created_at  timestamptz not null default now()
 );
 
@@ -426,7 +438,10 @@ create index if not exists listings_tenure_idx on public.listings (land_tenure);
 alter table public.listings
   add column if not exists land_tenure text,
   add column if not exists plot_size text,
-  add column if not exists documents text[] not null default '{}'::text[];
+  add column if not exists documents text[] not null default '{}'::text[],
+  add column if not exists is_deal boolean not null default false,
+  add column if not exists deal_label text,
+  add column if not exists deal_expires_at timestamptz;
 
 -- 'hidden' is how an operator takes a listing off the market without
 -- deleting it. `create table if not exists` leaves an old check constraint
@@ -455,6 +470,18 @@ alter table public.listings
   add constraint listings_documents_check
   check (documents <@ array['title_deed','sale_agreement','survey','zoning',
                            'consent_to_transfer','witnessed_agreement']::text[]);
+
+-- The deal label is what the strip shows next to the price ("Reduced",
+-- "Price negotiable"), so it is short by design.
+alter table public.listings drop constraint if exists listings_deal_label_check;
+alter table public.listings
+  add constraint listings_deal_label_check
+  check (deal_label is null or length(deal_label) <= 80);
+
+-- Only the deals are indexed: the strip is short, the marketplace is not.
+create index if not exists listings_deal_idx
+  on public.listings (is_deal, deal_expires_at)
+  where is_deal;
 
 alter table public.listings enable row level security;
 
@@ -487,6 +514,213 @@ create policy "listings_delete_own"
   on public.listings for delete
   to authenticated
   using ((select auth.uid()) = seller_id and not (select public.is_banned()));
+
+-- ---------------------------------------------------------------------------
+-- 3b. listing_banners — the photo banner at the top of the homepage.
+--
+-- The admin panel writes here. The public reads only the banners that are
+-- switched ON and inside their date window.
+--
+-- There is deliberately NO insert, update or delete policy for anybody.
+-- The only doors are admin_upsert_banner() and admin_delete_banner(),
+-- which are SECURITY DEFINER and check is_admin() themselves. So a
+-- compromised admin session is not enough to rewrite the front page --
+-- and a plain user cannot get near it at all.
+--
+-- The photo lives in Storage (the listing-banners bucket). The row keeps
+-- the public URL and the storage path, so the file can be removed when the
+-- banner is deleted.
+-- ---------------------------------------------------------------------------
+create table if not exists public.listing_banners (
+  id          uuid primary key default gen_random_uuid(),
+  title       text not null check (length(title) between 1 and 120),
+  subtitle    text not null default '' check (length(subtitle) <= 240),
+  eyebrow     text not null default '' check (length(eyebrow) <= 60),
+  image_url   text not null,
+  image_path  text not null default '',
+  link_href   text not null default '',
+  link_label  text not null default '',
+  is_active   boolean not null default false,
+  sort_order  int not null default 0,
+  starts_at   timestamptz,
+  ends_at     timestamptz,
+  created_by  uuid references public.profiles (id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists listing_banners_order_idx
+  on public.listing_banners (sort_order, created_at);
+
+alter table public.listing_banners enable row level security;
+
+-- What the public sees: switched on, and inside its date window.
+drop policy if exists "listing_banners_public_read" on public.listing_banners;
+create policy "listing_banners_public_read"
+  on public.listing_banners for select
+  to anon, authenticated
+  using (
+    is_active
+    and (starts_at is null or starts_at <= now())
+    and (ends_at is null or ends_at >= now())
+  );
+
+-- The admin panel also needs to see the banners that are switched OFF,
+-- otherwise there would be no way to switch them back on.
+drop policy if exists "listing_banners_admin_read" on public.listing_banners;
+create policy "listing_banners_admin_read"
+  on public.listing_banners for select
+  to authenticated
+  using ((select public.is_admin()) and not (select public.is_banned()));
+
+-- ---------------------------------------------------------------------------
+-- The banner functions. SECURITY DEFINER, and each one checks is_admin()
+-- ITSELF rather than trusting the caller to have checked.
+-- ---------------------------------------------------------------------------
+
+-- Create a banner, or replace one that already exists.
+--
+-- Every argument is required (no defaults), because PostgREST resolves
+-- the call by the exact signature. The app always sends all of them.
+create or replace function public.admin_upsert_banner(
+  p_id         uuid,
+  p_title      text,
+  p_subtitle   text,
+  p_eyebrow    text,
+  p_image_url  text,
+  p_image_path text,
+  p_link_href  text,
+  p_link_label text,
+  p_is_active  boolean,
+  p_sort_order int,
+  p_starts_at  timestamptz,
+  p_ends_at    timestamptz
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Only an admin can change the homepage banner.'
+      using errcode = '42501';
+  end if;
+
+  if p_id is null then
+    insert into public.listing_banners (
+      title, subtitle, eyebrow, image_url, image_path, link_href, link_label,
+      is_active, sort_order, starts_at, ends_at, created_by
+    ) values (
+      trim(p_title), coalesce(p_subtitle, ''), coalesce(p_eyebrow, ''),
+      p_image_url, coalesce(p_image_path, ''), coalesce(p_link_href, ''),
+      coalesce(p_link_label, ''), coalesce(p_is_active, false),
+      coalesce(p_sort_order, 0), p_starts_at, p_ends_at, auth.uid()
+    )
+    returning id into v_id;
+  else
+    update public.listing_banners
+       set title      = trim(p_title),
+           subtitle   = coalesce(p_subtitle, ''),
+           eyebrow    = coalesce(p_eyebrow, ''),
+           image_url  = p_image_url,
+           image_path = coalesce(p_image_path, ''),
+           link_href  = coalesce(p_link_href, ''),
+           link_label = coalesce(p_link_label, ''),
+           is_active  = coalesce(p_is_active, false),
+           sort_order = coalesce(p_sort_order, 0),
+           starts_at  = p_starts_at,
+           ends_at    = p_ends_at,
+           updated_at = now()
+     where id = p_id
+    returning id into v_id;
+
+    if v_id is null then
+      raise exception 'That banner does not exist.' using errcode = 'P0002';
+    end if;
+  end if;
+
+  return v_id;
+end;
+$$;
+
+-- Remove a banner.
+--
+-- The file in Storage is removed by the app, which is the only place that
+-- knows the path. The row is removed here.
+create or replace function public.admin_delete_banner(p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Only an admin can change the homepage banner.'
+      using errcode = '42501';
+  end if;
+
+  delete from public.listing_banners where id = p_id;
+
+  if not found then
+    raise exception 'That banner does not exist.' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+-- Feature a listing in the "hot deals" strip, or take it out of it.
+--
+-- An OPERATOR may do this -- an admin is an operator. The three deal
+-- columns are deliberately absent from the authenticated UPDATE grant on
+-- listings, so this function is the only way to change them. That is what
+-- stops a seller promoting their own land into the strip.
+--
+-- Turning the flag off clears the label and the expiry as well, so a
+-- listing never comes back half-featured.
+create or replace function public.admin_set_listing_deal(
+  p_listing_id uuid,
+  p_is_deal     boolean,
+  p_label       text,
+  p_expires_at  timestamptz
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_operator() then
+    raise exception 'Only marketplace staff can feature a listing.'
+      using errcode = '42501';
+  end if;
+
+  update public.listings
+     set is_deal = coalesce(p_is_deal, false),
+         deal_label = case
+           when coalesce(p_is_deal, false)
+             then nullif(trim(coalesce(p_label, '')), '')
+           else null
+         end,
+         deal_expires_at = case
+           when coalesce(p_is_deal, false) then p_expires_at
+           else null
+         end
+   where id = p_listing_id;
+
+  if not found then
+    raise exception 'That listing does not exist.' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+revoke all on function public.admin_upsert_banner(uuid, text, text, text, text, text, text, text, boolean, int, timestamptz, timestamptz) from public;
+revoke all on function public.admin_delete_banner(uuid) from public;
+revoke all on function public.admin_set_listing_deal(uuid, boolean, text, timestamptz) from public;
+grant execute on function public.admin_upsert_banner(uuid, text, text, text, text, text, text, text, boolean, int, timestamptz, timestamptz) to authenticated;
+grant execute on function public.admin_delete_banner(uuid) to authenticated;
+grant execute on function public.admin_set_listing_deal(uuid, boolean, text, timestamptz) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 3. saved_listings — each user's private shortlist.
@@ -786,6 +1020,59 @@ create policy "listing_photos_bucket_read"
   to anon, authenticated
   using (bucket_id = 'listing-photos');
 
+-- ---------------------------------------------------------------------------
+-- The banner photos get their own bucket.
+--
+-- They are public by design -- the banner is the first thing every visitor
+-- sees. Writing is fenced to the admin's own folder, exactly like the
+-- listing photos, so the first folder in the path must be the uploader's id.
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'listing-banners', 'listing-banners', true, 5242880,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+  set public             = excluded.public,
+      file_size_limit   = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "listing_banners_bucket_read" on storage.objects;
+create policy "listing_banners_bucket_read"
+  on storage.objects for select
+  to anon, authenticated
+  using (bucket_id = 'listing-banners');
+
+drop policy if exists "listing_banners_bucket_insert" on storage.objects;
+create policy "listing_banners_bucket_insert"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'listing-banners'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (select public.is_admin())
+  );
+
+drop policy if exists "listing_banners_bucket_update" on storage.objects;
+create policy "listing_banners_bucket_update"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'listing-banners'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (select public.is_admin())
+  );
+
+drop policy if exists "listing_banners_bucket_delete" on storage.objects;
+create policy "listing_banners_bucket_delete"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'listing-banners'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (select public.is_admin())
+  );
+
 -- The first folder must be the caller's own user id.
 drop policy if exists "listing_photos_bucket_insert" on storage.objects;
 create policy "listing_photos_bucket_insert"
@@ -882,7 +1169,37 @@ create policy "listing_photos_admin_delete"
 -- ---------------------------------------------------------------------------
 grant usage on schema public to anon, authenticated;
 grant select on public.listings to anon, authenticated;
-grant insert, update, delete on public.listings to authenticated;
+grant insert, delete on public.listings to authenticated;
+
+-- COLUMN-LEVEL UPDATE on listings.
+--
+-- RLS says which ROWS you may write, not which COLUMNS. Without this,
+-- an operator could rewrite a listing's seller_id and take over somebody
+-- else's land -- which is finding F2 from the December 2026 audit:
+--   PATCH /rest/v1/listings {"seller_id": "<operator>","price": -5}
+--   -> 400 23514 (check constraint), NOT 42501 (RLS)
+-- RLS allowed the UPDATE. Only the invalid price stopped it.
+--
+-- No write path in the app ever updates seller_id, so narrowing the grant
+-- closes the hole with no code change. It is the same pattern already used
+-- on profiles in section 1c.
+--
+-- Note that is_deal, deal_label and deal_expires_at are NOT in the list.
+-- A seller must not be able to promote their own land into the hot-deals
+-- strip; the only door to those columns is admin_set_listing_deal().
+revoke update on public.listings from authenticated;
+grant update (
+  title,
+  description,
+  price,
+  location,
+  region,
+  land_type,
+  land_tenure,
+  plot_size,
+  documents,
+  status
+) on public.listings to authenticated;
 grant select on public.seller_public to anon, authenticated;
 -- NOTE: only SELECT. The column-level UPDATE grant for profiles lives in
 -- section 1c, because it is part of the privilege-escalation defence.
@@ -893,6 +1210,9 @@ grant select, update on public.listing_enquiries to authenticated;
 grant delete on public.listing_enquiries to authenticated;
 grant select on public.listing_photos to anon, authenticated;
 grant insert, update, delete on public.listing_photos to authenticated;
+-- SELECT only. Writing to the banners goes through admin_upsert_banner()
+-- and admin_delete_banner(), which check is_admin() themselves.
+grant select on public.listing_banners to anon, authenticated;
 grant select on public.banned_emails to authenticated;
 grant insert, delete on public.banned_emails to authenticated;
 

@@ -105,6 +105,70 @@ export type EnquiryInput = z.infer<typeof enquirySchema>;
 
 export const enquiryStatusSchema = z.enum(["new", "read", "replied", "closed"]);
 
+
+/* -------------------------------------------------------------------------- */
+/* The homepage banner                                                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The banner form.
+ *
+ * The link is checked HERE and not in the database, because a button that
+ * goes somewhere unexpected is the one thing an admin could get wrong in
+ * a way that shows on the front page. It must be a path on this site, or
+ * an https:// address. Never "javascript:" -- React does not stop that.
+ */
+export const bannerSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(3, "Give the banner a headline")
+      .max(120, "Keep the headline under 120 characters"),
+    subtitle: z
+      .string()
+      .trim()
+      .max(240, "Keep the line under 240 characters")
+      .optional()
+      .default(""),
+    eyebrow: z
+      .string()
+      .trim()
+      .max(60, "Keep the label under 60 characters")
+      .optional()
+      .default(""),
+    linkHref: z.string().trim().max(300, "That link is too long").optional().default(""),
+    linkLabel: z
+      .string()
+      .trim()
+      .max(40, "Keep the button text under 40 characters")
+      .optional()
+      .default(""),
+    sortOrder: z.coerce
+      .number({ message: "Give the banner a position" })
+      .int("The position must be a whole number")
+      .min(-100, "The position cannot be below -100")
+      .max(100, "The position cannot be above 100")
+      .optional()
+      .default(0),
+    startsAt: z.string().trim().optional().default(""),
+    endsAt: z.string().trim().optional().default(""),
+  })
+  .superRefine((value, ctx) => {
+    const href = value.linkHref;
+    if (!href) return;
+    if (href.startsWith("/")) return;
+    if (/^https:\/\//i.test(href)) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["linkHref"],
+      message:
+        "The button must go to a page on this site (start with /) or to an https:// address",
+    });
+  });
+
+export type BannerInput = z.infer<typeof bannerSchema>;
+
 /**
  * Flatten a Zod error into `{ field: message }` so a form can put the
  * message next to the input that caused it.

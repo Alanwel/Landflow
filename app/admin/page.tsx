@@ -2,12 +2,20 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
 
+import AdminBannerForm from "@/components/AdminBannerForm";
+import AdminBannerRow from "@/components/AdminBannerRow";
+import AdminDealRow from "@/components/AdminDealRow";
 import AdminEnquiryRow from "@/components/AdminEnquiryRow";
 import AdminListingRow from "@/components/AdminListingRow";
 import AdminUserRow from "@/components/AdminUserRow";
 import { EmptyState } from "@/components/States";
 import { createClient } from "@/lib/supabase/server";
-import { getAdminOverview, isAdmin } from "@/lib/admin";
+import {
+  getAdminBanners,
+  getAdminDealListings,
+  getAdminOverview,
+  isAdmin,
+} from "@/lib/admin";
 import { isOperator } from "@/lib/data";
 
 export const metadata = { title: "Admin — LandFlow" };
@@ -15,6 +23,7 @@ export const metadata = { title: "Admin — LandFlow" };
 const TABS = [
   { key: "overview", label: "Overview" },
   { key: "listings", label: "Listings" },
+  { key: "banner", label: "Banner & deals" },
   { key: "people", label: "People" },
   { key: "enquiries", label: "Enquiries" },
 ] as const;
@@ -92,6 +101,24 @@ async function AdminContent({
   }
 
   const { listings, enquiries, users, stats } = await getAdminOverview();
+
+  // The banner and the hot-deals list are only needed on their own tab,
+  // so they are not fetched for the others.
+  let banners: Awaited<ReturnType<typeof getAdminBanners>>["banners"] = [];
+  let bannersReady = false;
+  let dealListings: Awaited<
+    ReturnType<typeof getAdminDealListings>
+  >["listings"] = [];
+  let dealsReady = false;
+
+  if (tab === "banner") {
+    const bannerData = await getAdminBanners();
+    const dealData = await getAdminDealListings();
+    banners = bannerData.banners;
+    bannersReady = bannerData.ready;
+    dealListings = dealData.listings;
+    dealsReady = dealData.ready;
+  }
 
   const sellerNames = new Map(
     users.map((u) => [u.id, u.fullName ?? u.email ?? "Unknown seller"]),
@@ -233,6 +260,87 @@ async function AdminContent({
               </ul>
             )}
           </div>
+        </section>
+      ) : null}
+
+      {/* Banner and hot deals --------------------------------------- */}
+      {tab === "banner" ? (
+        <section className="mt-8 space-y-8">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-ink-900">
+              The homepage banner
+            </h2>
+            <p className="mt-1 text-sm text-ink-500">
+              The photo at the top of the homepage. You can have more than
+              one -- they then take turns, and the one with the lowest
+              position shows first.
+            </p>
+          </div>
+
+          {!admin ? (
+            <div className="notice notice-info">
+              <span>
+                You are an operator, not an admin. You can feature the hot
+                deals below, but changing the banner itself needs the admin
+                role.
+              </span>
+            </div>
+          ) : null}
+
+          {!bannersReady ? (
+            <div className="notice notice-info">
+              <span>
+                The banner tables have not been created yet. Run the
+                migration SQL in the Supabase SQL editor, then reload this
+                page.
+              </span>
+            </div>
+          ) : null}
+
+          {bannersReady && admin ? <AdminBannerForm /> : null}
+
+          {banners.length > 0 ? (
+            <ul className="space-y-3">
+              {banners.map((banner) => (
+                <AdminBannerRow key={banner.id} banner={banner} />
+              ))}
+            </ul>
+          ) : null}
+
+          <div className="border-t border-black/8 pt-8">
+            <h2 className="text-xl font-bold tracking-tight text-ink-900">
+              Hot deals
+            </h2>
+            <p className="mt-1 text-sm text-ink-500">
+              The listings that show in the strip under the banner. Give a
+              deal an expiry date and it ends by itself.
+            </p>
+          </div>
+
+          {!dealsReady ? (
+            <div className="notice notice-info">
+              <span>
+                The hot-deals columns have not been created yet. Run the
+                migration SQL in the Supabase SQL editor, then reload this
+                page.
+              </span>
+            </div>
+          ) : null}
+
+          {dealsReady && dealListings.length === 0 ? (
+            <EmptyState
+              title="No land to feature yet"
+              message="Once somebody posts a listing, it can be put in the hot deals here."
+            />
+          ) : null}
+
+          {dealListings.length > 0 ? (
+            <ul className="space-y-3">
+              {dealListings.map((listing) => (
+                <AdminDealRow key={listing.id} listing={listing} />
+              ))}
+            </ul>
+          ) : null}
         </section>
       ) : null}
 

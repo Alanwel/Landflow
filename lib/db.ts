@@ -92,6 +92,39 @@ export function unwrapMaybe<T>(
   return result.data ?? null;
 }
 
+/**
+ * Is this error just "the migration has not been run yet"?
+ *
+ * The homepage banner and the hot-deals strip are optional features: the
+ * site has to keep working BEFORE the SQL is pasted into the Supabase SQL
+ * editor, because code and database are deployed separately. So the reads
+ * that touch the new table and the new columns treat these codes as
+ * "there is nothing to show" instead of crashing the page:
+ *
+ *   42P01  relation does not exist   (the table)
+ *   42703  column does not exist      (the deal columns)
+ *   42883  function does not exist    (the admin functions)
+ *   3F000  invalid schema name
+ *
+ * And the PostgREST ones, which is what the Supabase client actually
+ * returns -- PGRST205 "table not in the schema cache", PGRST204 for a
+ * column and PGRST202 for a function.
+ */
+export function isMissingSchema(error: { code?: string } | null): boolean {
+  const code = error?.code ?? "";
+  return (
+    // Postgres itself
+    code === "42P01" || // relation does not exist
+    code === "42703" || // column does not exist
+    code === "42883" || // function does not exist
+    code === "3F000" || // invalid schema name
+    // PostgREST, which is what the Supabase client actually talks to
+    code === "PGRST202" || // function not in the schema cache
+    code === "PGRST204" || // column not in the schema cache
+    code === "PGRST205" // table not in the schema cache
+  );
+}
+
 /** Turn any thrown value into a message safe to show a user. */
 export function toMessage(error: unknown, fallback: string): string {
   if (error instanceof DataError) return error.message;
