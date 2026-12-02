@@ -1014,10 +1014,26 @@ on conflict (id) do update
       file_size_limit   = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
+-- The photos of a listing are PUBLIC -- the <img> tag has to be able
+-- to fetch them without a session. But the LIST of them is not: an
+-- anonymous visitor who can enumerate the bucket can find the photos of
+-- HIDDEN and SOLD listings, which the listing rows deliberately hide.
+--
+-- So anon may not read storage.objects at all. The public photo URL
+-- (/object/public/...) is served by the storage API as the service role,
+-- so the pictures still load for everybody -- proven on production: the
+-- same file, the same bytes, before and after this change.
+--
+-- NOTE ON THE GRANT: "revoke select on storage.objects from anon" does
+-- NOT work. storage.objects is owned by supabase_storage_admin, and THAT
+-- role made the grant to anon. Postgres only lets the grantor (or a
+-- member of it) revoke a privilege, so the statement is silently ignored
+-- -- a notice, not an error. This POLICY is what actually enforces it,
+-- and nothing puts a policy back.
 drop policy if exists "listing_photos_bucket_read" on storage.objects;
 create policy "listing_photos_bucket_read"
   on storage.objects for select
-  to anon, authenticated
+  to authenticated
   using (bucket_id = 'listing-photos');
 
 -- ---------------------------------------------------------------------------
@@ -1037,6 +1053,8 @@ on conflict (id) do update
       file_size_limit   = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
+-- The banner photos are public by design -- the banner is the first
+-- thing every visitor sees -- so this bucket stays readable.
 drop policy if exists "listing_banners_bucket_read" on storage.objects;
 create policy "listing_banners_bucket_read"
   on storage.objects for select
