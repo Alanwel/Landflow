@@ -96,8 +96,17 @@ jobs:
             grep -E '^not ok [0-9]+' /tmp/landflow-rls.out || true
             exit 1
           fi
-          if [ "${PASS}" -ne 103 ]; then
-            echo "The suite did not run properly: expected 103 passing assertions, got ${PASS}."
+          # The expected count is READ from the suite rather than typed
+          # in here. It used to be hardcoded, and when the homepage banner
+          # and the hot-deals strip added 27 assertions the job failed
+          # with "expected 103 passing assertions, got 130" -- every test
+          # had passed. Two places that must agree should not be two
+          # places.
+          EXPECTED=$(grep -oE 'select plan\([0-9]+\)' supabase/rls-tests.sql | grep -oE '[0-9]+' | head -1)
+          EXPECTED=${EXPECTED:-0}
+          echo "  the suite plans ${EXPECTED} assertions"
+          if [ "${PASS}" -ne "${EXPECTED}" ]; then
+            echo "The suite did not run properly: expected ${EXPECTED} passing assertions, got ${PASS}."
             exit 1
           fi
-          echo "All 103 RLS policy assertions passed."
+          echo "All ${EXPECTED} RLS policy assertions passed."
