@@ -4,40 +4,70 @@ import { connection } from "next/server";
 
 import BrandMark from "@/components/BrandMark";
 import FooterYear from "@/components/FooterYear";
+import { REGION_PAGES } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 
+/**
+ * The footer's link columns.
+ *
+ * The long-tail pages live here rather than in the navigation bar: a buyer
+ * lands on the site, and the guide they want is two clicks away in the
+ * footer and one click away from every page that mentions it.
+ */
 const COLUMNS = [
   {
     heading: "Marketplace",
     links: [
       { href: "/", label: "Browse land" },
+      { href: "/land-for-sale", label: "Land by type" },
+      { href: "/regions", label: "Land by region" },
       { href: "/?type=agricultural", label: "Agricultural land" },
       { href: "/?type=residential", label: "Residential plots" },
       { href: "/?type=commercial", label: "Commercial land" },
-      { href: "/?type=industrial", label: "Industrial land" },
     ],
   },
   {
     heading: "Sell",
     links: [
       { href: "/list-your-land", label: "Post your land" },
-      { href: "/how-it-works", label: "How it works" },
-      { href: "/dashboard", label: "Your dashboard" },
+      { href: "/dashboard", label: "Your listings" },
+      { href: "/saved", label: "Saved land" },
     ],
   },
   {
-    heading: "Account",
+    heading: "Guides",
     links: [
-      { href: "/saved", label: "Saved land" },
-      { href: "/dashboard", label: "Enquiries" },
+      { href: "/how-it-works", label: "How it works" },
+      { href: "/land-tenure", label: "Land tenure, explained" },
+      { href: "/documents-explained", label: "The documents explained" },
+      { href: "/avoid-land-fraud", label: "Avoid land fraud" },
+      { href: "/trust-and-safety", label: "Trust and safety" },
+      { href: "/faq", label: "Questions" },
     ],
+  },
+  {
+    heading: "Regions",
+    links: REGION_PAGES.map((entry) => ({
+      href: entry.href,
+      label: entry.region,
+    })),
+  },
+  {
+    heading: "Company",
+    links: [
+      { href: "/about", label: "About LandFlow" },
+      { href: "/contact", label: "Contact us" },
+      { href: "/privacy", label: "Privacy" },
+      { href: "/terms", label: "Terms of use" },
+    ],
+    session: true,
   },
 ];
 
 export default function Footer() {
   return (
     <footer className="mt-24 border-t border-black/8 bg-white">
-      <div className="page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <Link href="/" className="flex items-center gap-2.5">
             <BrandMark className="h-8 w-8" />
@@ -58,11 +88,11 @@ export default function Footer() {
               {column.heading}
             </h2>
             <ul className="mt-4 space-y-2.5">
-              {column.heading === "Account" && (
+              {column.session ? (
                 <Suspense fallback={null}>
                   <AccountLinks />
                 </Suspense>
-              )}
+              ) : null}
               {column.links.map((link) => (
                 <li key={link.href + link.label}>
                   <Link
@@ -93,9 +123,8 @@ export default function Footer() {
   );
 }
 
-
 /**
- * The Account column's session-dependent links.
+ * The session-dependent links in the Company column.
  *
  * "Sign in" used to be a hardcoded constant, so a signed-in operator still
  * saw "Sign in" in the footer of every page. It reads the session on the
