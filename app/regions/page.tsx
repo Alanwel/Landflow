@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import PageIntro from "@/components/PageIntro";
 import { REGION_PAGES } from "@/lib/collections";
-import { REGIONS } from "@/lib/types";
 
 export const metadata = {
   title: "Land for sale by region in Uganda — LandFlow",
