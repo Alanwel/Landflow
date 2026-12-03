@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s — LandFlow",
   },
   description:
-    "Browse verified residential, commercial, agricultural and industrial land across Uganda. Post your own land free, and talk directly to the seller.",
+    "Browse residential, commercial, agricultural and industrial land across Uganda. Every listing states its tenure and the documents the seller holds. Post your own land free and talk directly to the seller.",
   openGraph: {
     title: "LandFlow — Land for sale in Uganda",
     description:

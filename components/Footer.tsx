@@ -46,8 +46,9 @@ export default function Footer() {
             </span>
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-500">
-            A digital land marketplace for Uganda. Browse verified titles, post
-            your own land, and talk directly to the seller.
+            A digital land marketplace for Uganda. Every listing states its
+            tenure and the documents the seller holds, so you know what you
+            are looking at before you send a message.
           </p>
         </div>
 
