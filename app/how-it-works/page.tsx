@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import WhatsAppRequest from "@/components/WhatsAppRequest";
+import { AVOID_THESE, DO_THESE } from "@/lib/content";
 import { LAND_TENURES, TENURE_LABELS, TENURE_NOTES } from "@/lib/types";
 
 export const metadata = { title: "How it works — LandFlow" };
@@ -37,21 +38,6 @@ const STEPS = [
       "Never pay someone you have not met",
     ],
   },
-];
-
-/** Ported from the original static LandFlow — the Uganda Land Guide. */
-const DO_THESE = [
-  "Verify the land at URSB (Uganda Registration Services Bureau)",
-  "Get consent from the family for mailo land transfers",
-  "Use a lawyer for agreement drafting",
-  "Visit the physical site before payment",
-];
-
-const AVOID_THESE = [
-  "Do not buy without proper documentation",
-  "Avoid buying disputed family land",
-  "Do not pay the full amount before verification",
-  "Avoid verbal agreements only",
 ];
 
 export default function HowItWorks() {
