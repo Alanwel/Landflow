@@ -79,9 +79,26 @@ begin
   end if;
 
   begin
+    -- The address is taken from the EDGE, never from the caller.
+    --
+    -- `cf-connecting-ip` and `sb-forwarded-for` are set by the platform and
+    -- cannot be forged: a caller that sends its own value has it replaced
+    -- before the database ever sees it. `x-forwarded-for` CAN be forged --
+    -- anybody calling the API directly can put any address at the front of
+    -- it -- so it is only read when the edge did not set its own, and then
+    -- only the LAST entry is used, because the last entry is the address of
+    -- the proxy that actually spoke to us.
     v_ip := coalesce(
-      current_setting('request.headers', true)::jsonb ->> 'x-forwarded-for',
-      current_setting('request.headers', true)::jsonb ->> 'cf-connecting-ip'
+      nullif(current_setting('request.headers', true)::jsonb ->> 'cf-connecting-ip', ''),
+      nullif(current_setting('request.headers', true)::jsonb ->> 'sb-forwarded-for', ''),
+      nullif(
+        regexp_replace(
+          coalesce(current_setting('request.headers', true)::jsonb ->> 'x-forwarded-for', ''),
+          '^.*, *',
+          ''
+        ),
+        ''
+      )
     );
   exception when others then
     v_ip := null;

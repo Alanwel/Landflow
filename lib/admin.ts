@@ -17,6 +17,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { DataError, isMissingSchema, unwrap, unwrapMaybe } from "@/lib/db";
 import { BANNER_BUCKET, PHOTO_BUCKET, PHOTO_MAX_BYTES, PHOTO_TYPES } from "@/lib/photos";
+import { BANNER_MAX_WIDTH, optimiseImage } from "@/lib/image";
 import { decorate, normaliseEnquiry, toBanner } from "@/lib/data";
 import type { BannerRow, Enquiry, EnquiryRow } from "@/lib/data";
 import type {
@@ -522,12 +523,17 @@ export async function uploadBannerPhoto(
 
   const supabase = await createClient();
 
-  const extension = (file.name.split(".").pop() ?? "jpg").toLowerCase();
-  const path = `${userId}/banners/${crypto.randomUUID()}.${extension}`;
+  // The banner is the biggest picture on the site, so it is shrunk and
+  // turned into a WebP before it is stored as well.
+  const optimised = await optimiseImage(file, BANNER_MAX_WIDTH, 80);
+  const path = `${userId}/banners/${crypto.randomUUID()}.${optimised.extension}`;
 
   const uploaded = await supabase.storage
     .from(BANNER_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, optimised.data, {
+      contentType: optimised.contentType,
+      upsert: false,
+    });
 
   if (uploaded.error) {
     throw new DataError(

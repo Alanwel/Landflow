@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -13,9 +14,11 @@ import type { ListingBanner } from "@/lib/types";
  * on and inside its date window -- so this component just shows what it
  * is given.
  *
- * It is a client component because it rotates. The pictures themselves are
- * ordinary <img> tags: they come out of a public Supabase bucket, so
- * next/image would only add a proxy hop for no gain.
+ * It is a client component because it rotates. The pictures go through
+ * next/image: they come out of a public Supabase bucket, and the optimizer
+ * turns them into a WebP at the width the screen actually needs. A banner
+ * is the first thing on the homepage, so it is also the thing the browser
+ * waits for -- it has to be small and it has to start downloading early.
  */
 export default function HeroBanner({ banners }: { banners: ListingBanner[] }) {
   const [index, setIndex] = useState(0);
@@ -57,14 +60,14 @@ export default function HeroBanner({ banners }: { banners: ListingBanner[] }) {
               (i === index ? "opacity-100" : "opacity-0")
             }
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src={b.imageUrl}
               alt={b.title}
-              className="h-full w-full object-cover"
+              fill
+              sizes="100vw"
+              preload={i === 0}
               loading={i === 0 ? "eager" : "lazy"}
-              fetchPriority={i === 0 ? "high" : "auto"}
-              decoding="async"
+              className="h-full w-full object-cover"
             />
           </div>
         ))}

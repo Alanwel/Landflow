@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useActionState } from "react";
 
@@ -48,10 +49,12 @@ export default function AdminListingRow({
     <li className="card card-pad">
       <div className="flex flex-wrap items-start gap-4">
         {listing.coverUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={listing.coverUrl}
             alt=""
+            width={96}
+            height={64}
+            sizes="96px"
             className="h-16 w-24 shrink-0 rounded-lg object-cover"
           />
         ) : (

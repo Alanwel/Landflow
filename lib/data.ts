@@ -19,6 +19,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { DataError, isMissingSchema, unwrap, unwrapMaybe } from "@/lib/db";
 import { PHOTO_BUCKET, PHOTO_MAX_BYTES, PHOTO_TYPES } from "@/lib/photos";
+import { optimiseImage, PHOTO_MAX_WIDTH } from "@/lib/image";
 import type {
   Listing,
   ListingBanner,
@@ -649,12 +650,18 @@ export async function createListingPhoto(
     );
   }
 
-  const extension = (file.name.split(".").pop() ?? "jpg").toLowerCase();
-  const path = `${userId}/${listingId}/${crypto.randomUUID()}.${extension}`;
+  // The picture is shrunk and turned into a WebP BEFORE it is stored. A
+  // 4MB phone photo becomes a ~60KB file that a phone loads instantly,
+  // and the bucket stops filling up with enormous files.
+  const optimised = await optimiseImage(file, PHOTO_MAX_WIDTH, 78);
+  const path = `${userId}/${listingId}/${crypto.randomUUID()}.${optimised.extension}`;
 
   const uploaded = await supabase.storage
     .from(PHOTO_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, optimised.data, {
+      contentType: optimised.contentType,
+      upsert: false,
+    });
 
   if (uploaded.error) {
     throw new DataError(`Could not upload the photo: ${uploaded.error.message}`);

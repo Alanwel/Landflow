@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { formatUgx } from "@/lib/format";
@@ -40,11 +41,12 @@ export default function HotDeals({ deals }: { deals: Listing[] }) {
                 className="group card block overflow-hidden transition-all duration-150 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lift"
               >
                 {deal.coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={deal.coverUrl}
                     alt=""
-                    loading="lazy"
+                    width={1200}
+                    height={750}
+                    sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 23vw"
                     className="aspect-16/10 w-full object-cover"
                   />
                 ) : (

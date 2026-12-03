@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { formatUgxShort } from "@/lib/format";
@@ -28,11 +29,12 @@ export default function ListingCard({ listing }: { listing: Listing }) {
       className="group card card-pad flex flex-col transition-all duration-150 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lift"
     >
       {listing.coverUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Image
           src={listing.coverUrl}
           alt=""
-          loading="lazy"
+          width={1200}
+          height={750}
+          sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 30vw"
           className="mb-4 aspect-16/10 w-full rounded-xl object-cover"
         />
       ) : (

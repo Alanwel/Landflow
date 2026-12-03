@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useActionState } from "react";
 
 import {
@@ -30,10 +31,12 @@ export default function AdminBannerRow({ banner }: { banner: ListingBanner }) {
   return (
     <li className="card card-pad">
       <div className="flex flex-wrap items-start gap-4">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           src={banner.imageUrl}
           alt=""
+          width={128}
+          height={80}
+          sizes="128px"
           className="h-20 w-32 shrink-0 rounded-lg object-cover"
         />
 

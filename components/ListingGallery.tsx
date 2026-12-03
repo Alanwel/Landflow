@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 import type { ListingPhoto } from "@/lib/types";
@@ -41,10 +42,13 @@ export default function ListingGallery({
   return (
     <div>
       <div className="relative overflow-hidden rounded-2xl border border-black/10 bg-sand-100 shadow-card">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           src={active.url}
           alt={`${title} — photo ${index + 1} of ${photos.length}`}
+          width={1600}
+          height={1000}
+          sizes="(max-width: 1024px) 100vw, 60vw"
+          preload={index === 0}
           className="aspect-16/10 w-full object-cover"
         />
 
@@ -89,10 +93,12 @@ export default function ListingGallery({
                   : "border-transparent opacity-70 hover:opacity-100"
               }`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src={photo.url}
                 alt=""
+                width={96}
+                height={64}
+                sizes="96px"
                 className="h-16 w-24 object-cover"
               />
             </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useActionState, useRef } from "react";
 
 import { deleteListingPhotoAction, uploadListingPhotoAction } from "@/app/actions";
@@ -112,10 +113,12 @@ export default function PhotoManager({
                 key={photo.id}
                 className="overflow-hidden rounded-xl border border-black/10 bg-white"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image
                   src={photo.url}
                   alt={`Photo ${i + 1}`}
+                  width={1200}
+                  height={750}
+                  sizes="(max-width: 640px) 92vw, 45vw"
                   className="aspect-16/10 w-full object-cover"
                 />
                 <div className="flex items-center justify-between gap-3 px-3 py-2.5">
