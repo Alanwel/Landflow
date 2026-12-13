@@ -6,9 +6,11 @@ import FilterBar from "@/components/FilterBar";
 import HeroBanner from "@/components/HeroBanner";
 import HotDeals from "@/components/HotDeals";
 import ListingGrid from "@/components/ListingGrid";
+import SponsorStrip from "@/components/SponsorStrip";
 import WhatsAppRequest from "@/components/WhatsAppRequest";
 import { CardSkeleton } from "@/components/States";
 import { getActiveBanners, getHotDeals } from "@/lib/data";
+import { getActiveSponsors } from "@/lib/sponsors";
 import {
   LAND_TYPE_BLURBS,
   LAND_TYPE_LABELS,
@@ -38,6 +40,11 @@ export default function Home({
       {/* Hot deals -------------------------------------------------- */}
       <Suspense fallback={null}>
         <HotDealsSection />
+      </Suspense>
+
+      {/* Sponsors --------------------------------------------------- */}
+      <Suspense fallback={null}>
+        <HomeSponsors />
       </Suspense>
 
       {/* The marketplace -------------------------------------------- */}
@@ -202,6 +209,19 @@ async function Marketplace({
  * has not been run yet -- the text hero is used instead. The site must
  * look right either way.
  */
+/**
+ * The sponsor strip on the homepage.
+ *
+ * One slim row of paying advertisers, read from the database. There are
+ * none until somebody pays, so this renders nothing and the homepage
+ * looks exactly as it did.
+ */
+async function HomeSponsors() {
+  await connection();
+  const sponsors = await getActiveSponsors("home");
+  return <SponsorStrip sponsors={sponsors} />;
+}
+
 async function HomeHero() {
   await connection();
 

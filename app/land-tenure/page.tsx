@@ -1,13 +1,37 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
 
 import PageIntro from "@/components/PageIntro";
+import SponsorCard from "@/components/SponsorCard";
 import { LAND_TENURES, TENURE_LABELS, TENURE_NOTES } from "@/lib/types";
+import { getActiveSponsors } from "@/lib/sponsors";
 
 export const metadata = {
   title: "Land tenure explained — mailo, freehold, leasehold, Uganda",
   description:
     "The five ways land is held in Uganda — mailo, freehold, leasehold, customary and agreement — and what each one means for the buyer.",
 };
+
+/**
+ * The sponsor on the tenure guide.
+ *
+ * This page is read by somebody who has just worked out what kind of
+ * title they need. A land practice that does transfers is exactly the
+ * right thing to offer them, and it is the one advertisement on this
+ * site that a reader is glad to see.
+ */
+async function GuideSponsor() {
+  await connection();
+  const sponsors = await getActiveSponsors("guide");
+  const sponsor = sponsors[0];
+  if (!sponsor) return null;
+  return (
+    <section className="mx-auto mt-12 max-w-3xl">
+      <SponsorCard sponsor={sponsor} />
+    </section>
+  );
+}
 
 export default function LandTenurePage() {
   return (
@@ -57,6 +81,13 @@ export default function LandTenurePage() {
           </p>
         </div>
       </section>
+
+      {/* A sponsor, where the reader has just worked out what they
+          need. The one place on the site where an advert is genuinely
+          useful to the person reading. */}
+      <Suspense fallback={null}>
+        <GuideSponsor />
+      </Suspense>
 
       <section className="mx-auto mt-12 max-w-3xl">
         <h2 className="text-xl font-bold tracking-tight text-ink-900">

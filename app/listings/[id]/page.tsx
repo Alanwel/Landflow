@@ -7,8 +7,10 @@ import EnquiryForm from "@/components/EnquiryForm";
 import ListingGallery from "@/components/ListingGallery";
 import SaveButton from "@/components/SaveButton";
 import WhatsAppRequest from "@/components/WhatsAppRequest";
+import SponsorCard from "@/components/SponsorCard";
 import { createClient } from "@/lib/supabase/server";
 import { getListing, getListingPhotos } from "@/lib/data";
+import { getActiveSponsors } from "@/lib/sponsors";
 import { formatUgx } from "@/lib/format";
 import {
   DOCUMENT_LABELS,
@@ -295,6 +297,8 @@ async function ListingContent({
               <li>· Never send money to a mobile money number you have not met.</li>
             </ul>
           </div>
+
+          <ListingSponsors />
         </div>
       </aside>
     </div>
@@ -333,6 +337,20 @@ export default function ListingDetail({
  * `getClaims()` is also faster: no network round trip. The claims are
  * signed by Supabase, so `sub` really is the user's id.
  */
+/**
+ * The sponsor card in the sidebar.
+ *
+ * It sits LAST, under the "before you pay anyone" list, so it can never
+ * push the enquiry form out of the way. A buyer who came to ask about a
+ * plot must reach the form before they reach an advert.
+ */
+async function ListingSponsors() {
+  const sponsors = await getActiveSponsors("listing");
+  const sponsor = sponsors[0];
+  if (!sponsor) return null;
+  return <SponsorCard sponsor={sponsor} className="mt-5" />;
+}
+
 async function currentUserId(): Promise<string | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
