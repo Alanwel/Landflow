@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { DISTRICT_PAGES, LAND_TYPE_PAGES } from "@/lib/collections";
 import { getListings } from "@/lib/data";
 
-const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://landown.vercel.app").replace(
+const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.lyesadev.sbs").replace(
   /\$/,
   "",
 );

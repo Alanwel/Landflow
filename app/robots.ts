@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://landown.vercel.app").replace(
+const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.lyesadev.sbs").replace(
   /\/$/,
   "",
 );

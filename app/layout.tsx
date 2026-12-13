@@ -16,7 +16,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://landown.vercel.app",
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.lyesadev.sbs",
   ),
   title: {
     default: "LandFlow — Land for sale in Uganda",

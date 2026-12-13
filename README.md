@@ -7,7 +7,10 @@ with Row Level Security as the security model.
 Browse without an account. Sign in only to save a listing, post your own, or
 answer enquiries.
 
-**🟢 Live:** <https://landown.vercel.app> — real database, real enquiries.
+**🟢 Live:** <https://www.lyesadev.sbs> — real database, real enquiries.
+
+The old address `landown.vercel.app` forwards here, so there is one site and
+one address for Google to index.
 
 ---
 

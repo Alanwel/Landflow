@@ -76,6 +76,14 @@ const nextConfig: NextConfig = {
   // instead of to a 404 — a buyer who typed the old address gets land, not
   // an error.
   async redirects() {
+    // The site lives on lyesadev.sbs. landown.vercel.app is the old
+    // address, and it now forwards people there instead of serving a
+    // second copy of the same site.
+    //
+    // Why this matters: two hosts serving identical pages make Google
+    // pick one and drop the other from the index. One address, one site.
+    // The path and the query string are kept, so an old link to a
+    // listing still lands on that listing.
     const live: Record<string, string> = {
       kampala: "kampala",
       wakiso: "wakiso",
@@ -83,6 +91,12 @@ const nextConfig: NextConfig = {
     };
 
     return [
+      {
+        source: "/:path*",
+        has: [{ type: "header", key: "host", value: "landown.vercel.app" }],
+        destination: "https://www.lyesadev.sbs/:path*",
+        permanent: true,
+      },
       { source: "/regions", destination: "/districts", permanent: true },
       ...Object.entries(live).map(([from, to]) => ({
         source: `/regions/${from}`,
