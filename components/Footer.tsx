@@ -4,7 +4,7 @@ import { connection } from "next/server";
 
 import BrandMark from "@/components/BrandMark";
 import FooterYear from "@/components/FooterYear";
-import { REGION_PAGES } from "@/lib/collections";
+import { DISTRICT_PAGES } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -20,7 +20,7 @@ const COLUMNS = [
     links: [
       { href: "/", label: "Browse land" },
       { href: "/land-for-sale", label: "Land by type" },
-      { href: "/regions", label: "Land by region" },
+      { href: "/districts", label: "Land by district" },
       { href: "/?type=agricultural", label: "Agricultural land" },
       { href: "/?type=residential", label: "Residential plots" },
       { href: "/?type=commercial", label: "Commercial land" },
@@ -46,10 +46,10 @@ const COLUMNS = [
     ],
   },
   {
-    heading: "Regions",
-    links: REGION_PAGES.map((entry) => ({
+    heading: "Districts",
+    links: DISTRICT_PAGES.map((entry) => ({
       href: entry.href,
-      label: entry.region,
+      label: entry.district,
     })),
   },
   {

@@ -68,7 +68,7 @@ async function SavedContent() {
                 {l.title}
               </Link>
               <p className="mt-1 text-xs text-neutral-500">
-                {l.location} &middot; {l.region}
+                {l.location} &middot; {l.district}
               </p>
               <p className="mt-2 font-bold text-emerald-800">
                 {formatUgxShort(l.price)}

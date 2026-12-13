@@ -55,7 +55,7 @@ export default function AboutPage() {
               "Every listing is posted by the person who owns the land.",
               "Every listing states its tenure — and says so plainly when the seller has not stated one.",
               "Every listing shows which documents the seller actually holds.",
-              "You can filter by region, land type, tenure, plot size, price and document.",
+              "You can filter by district, land type, tenure, plot size, price and document.",
               "Enquiries go straight to the seller. No broker, no commission, no middleman reading your message.",
               "Posting is free, and you decide who to reply to and when.",
             ].map((point) => (

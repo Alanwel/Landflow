@@ -13,7 +13,7 @@ import { buildWhatsappLink, isWhatsappConfigured } from "@/lib/whatsapp";
  * at the enquiry form instead — which is what the listing page already has.
  */
 export default function WhatsAppRequest({
-  region,
+  district,
   landType,
   plotSize,
   tenure,
@@ -22,7 +22,7 @@ export default function WhatsAppRequest({
   listingReference,
   className = "",
 }: {
-  region?: string;
+  district?: string;
   landType?: string;
   plotSize?: string;
   tenure?: string;
@@ -32,7 +32,7 @@ export default function WhatsAppRequest({
   className?: string;
 }) {
   const link = buildWhatsappLink({
-    region,
+    district,
     landType,
     plotSize,
     tenure,
@@ -61,8 +61,8 @@ export default function WhatsAppRequest({
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-500">
             {listingTitle
-              ? "Tell us what you are really after — region, size, tenure and budget — and the LandFlow team will look for land that matches."
-              : "Tell us the region, the size and your budget. The LandFlow team will look for land that matches instead of you searching alone."}
+              ? "Tell us what you are really after — district, size, tenure and budget — and the LandFlow team will look for land that matches."
+              : "Tell us the district, the size and your budget. The LandFlow team will look for land that matches instead of you searching alone."}
           </p>
 
           {configured && link ? (

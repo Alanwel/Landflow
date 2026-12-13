@@ -117,7 +117,7 @@ export default async function Image({
             color: "#5b5b5b",
           }}
         >
-          {listing.location}, {listing.region} · LandFlow
+          {listing.location}, {listing.district} · LandFlow
         </div>
       </div>
     </div>
@@ -146,7 +146,7 @@ export default async function Image({
             {listing.title.slice(0, 60)}
           </div>
           <div style={{ display: "flex", marginTop: "18px", fontSize: 38, color: "#a7d7bd" }}>
-            {formatUgx(listing.price)} · {listing.location}, {listing.region}
+            {formatUgx(listing.price)} · {listing.location}, {listing.district}
           </div>
         </div>
       ),

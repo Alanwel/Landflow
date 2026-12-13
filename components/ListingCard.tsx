@@ -91,7 +91,7 @@ export default function ListingCard({ listing }: { listing: Listing }) {
       <div className="mt-5 flex items-end justify-between gap-3 border-t border-black/8 pt-4">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink-700">
-            {listing.location}, {listing.region}
+            {listing.location}, {listing.district}
           </p>
           <p className="mt-0.5 text-xs text-ink-500">
             {listing.seller?.full_name ?? "LandFlow member"}

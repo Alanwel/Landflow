@@ -198,7 +198,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     q: "How much should I pay for land?",
-    a: "There is no honest single number. It depends on the region, the road, the title status and the size, and two plots a kilometre apart can differ by half. Ask three sellers in the same area what they are asking, and ask an agent there what comparable plots actually sold for.",
+    a: "There is no honest single number. It depends on the district, the road, the title status and the size, and two plots a kilometre apart can differ by half. Ask three sellers in the same area what they are asking, and ask an agent there what comparable plots actually sold for.",
   },
   {
     q: "Does LandFlow take a commission or a fee?",

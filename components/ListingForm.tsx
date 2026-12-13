@@ -11,9 +11,9 @@ import {
   LAND_TYPES,
   LAND_TYPE_LABELS,
   PLOT_SIZES,
-  REGIONS,
   TENURE_LABELS,
 } from "@/lib/types";
+import { DISTRICTS, districtForArea } from "@/lib/districts";
 import { Spinner } from "@/components/States";
 
 export default function ListingForm() {
@@ -26,6 +26,19 @@ export default function ListingForm() {
   // be a controlled input — otherwise clicking a button would not change
   // what gets submitted.
   const [plotSize, setPlotSize] = useState("");
+
+  // The area is free text ("Kasagati", "Gayaza Road", "off Jinja Road") and
+  // the district is picked from the list. The two are connected: when the
+  // area names a place we know, the district is suggested, so a seller never
+  // has to remember which district a town council sits in.
+  const [area, setArea] = useState("");
+  const [district, setDistrict] = useState<string>("Kampala");
+
+  const areaDistrict = (() => {
+    const guess = districtForArea(area);
+    if (!guess) return null;
+    return (DISTRICTS as readonly string[]).includes(guess) ? guess : null;
+  })();
 
   const errors = state.fieldErrors;
 
@@ -131,40 +144,56 @@ export default function ListingForm() {
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label className="field-label" htmlFor="location">
-              Location / area
+              Area / town
             </label>
             <input
               id="location"
               name="location"
               className={`field ${errors.location ? "field-error" : ""}`}
-              placeholder="Kira, off Jinja Road"
+              placeholder="Kasagati, Gayaza Road"
               maxLength={120}
               required
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
             />
             {errors.location ? (
               <p className="field-error-text">{errors.location}</p>
             ) : null}
+            {areaDistrict ? (
+              <p className="mt-2 text-xs leading-relaxed text-ink-500">
+                That area is in{" "}
+                <button
+                  type="button"
+                  className="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2"
+                  onClick={() => setDistrict(areaDistrict)}
+                >
+                  {areaDistrict} District
+                </button>{" "}
+                — tap to set it below.
+              </p>
+            ) : null}
           </div>
 
           <div>
-            <label className="field-label" htmlFor="region">
-              Region
+            <label className="field-label" htmlFor="district">
+              District
             </label>
             <select
-              id="region"
-              name="region"
-              className={`field ${errors.region ? "field-error" : ""}`}
-              defaultValue="Kampala"
+              id="district"
+              name="district"
+              className={`field ${errors.district ? "field-error" : ""}`}
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
               required
             >
-              {REGIONS.map((region) => (
-                <option key={region} value={region}>
-                  {region}
+              {DISTRICTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
                 </option>
               ))}
             </select>
-            {errors.region ? (
-              <p className="field-error-text">{errors.region}</p>
+            {errors.district ? (
+              <p className="field-error-text">{errors.district}</p>
             ) : null}
           </div>
         </div>

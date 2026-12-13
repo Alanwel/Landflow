@@ -161,18 +161,21 @@ export const PLOT_SIZES = [
   "5 acres",
 ] as const;
 
-export const REGIONS = [
-  "Kampala",
-  "Wakiso",
-  "Mukono",
-  "Jinja",
-  "Mbale",
-  "Mbarara",
-  "Gulu",
-  "Fort Portal",
-] as const;
-
-export type Region = (typeof REGIONS)[number];
+/**
+ * The districts of Uganda, and the areas inside them.
+ *
+ * They live in their own file because there are a lot of them: 136 districts
+ * and 116 known area names. The old REGIONS list was eight names long, and
+ * that is exactly why an agency could not list land in Kasagati.
+ */
+export {
+  ACTIVE_DISTRICT_REGION,
+  AREA_TO_DISTRICT,
+  DISTRICTS,
+  DISTRICTS_BY_REGION,
+  districtForArea,
+} from "./districts";
+export type { District } from "./districts";
 
 export type ListingStatus = "active" | "sold" | "rented" | "hidden";
 
@@ -188,7 +191,8 @@ export interface Listing {
   description: string;
   price: number;
   location: string;
-  region: string;
+  /** The district: Wakiso, Mukono, Luweero. NOT the region. */
+  district: string;
   land_type: string;
   /**
    * NULL for listings posted before the tenure column existed. We do not
@@ -280,7 +284,7 @@ export interface AdminStats extends OperatorStats {
 
 export interface ListingFilters {
   query?: string;
-  region?: string;
+  district?: string;
   land_type?: string;
   land_tenure?: string;
   plot_size?: string;

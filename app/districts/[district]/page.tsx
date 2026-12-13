@@ -6,23 +6,23 @@ import { connection } from "next/server";
 import ListingGrid from "@/components/ListingGrid";
 import ListingStats from "@/components/ListingStats";
 import PageIntro from "@/components/PageIntro";
-import { regionFromSlug, REGION_PAGES } from "@/lib/collections";
+import { DISTRICT_PAGES, districtFromSlug } from "@/lib/collections";
 import { getListings } from "@/lib/data";
 import { LAND_TYPE_BLURBS, LAND_TYPE_LABELS, type LandType } from "@/lib/types";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 
 /**
- * One page per region.
+ * One page per district.
  *
  * This is the page that answers "land for sale in Wakiso", which is what a
  * buyer in Wakiso types into Google. It is not a filtered copy of the
- * homepage: it says what is actually listed in that region, computed from
+ * homepage: it says what is actually listed in that district, computed from
  * the database, and it carries the buying guidance that applies to every
- * region in Uganda.
+ * district in Uganda.
  */
 
 /**
- * The regions this site has pages for.
+ * The districts this site has pages for.
  *
  * Knowing the list at build time lets the heading be prerendered, and it
  * lets an address that is not on the list be a real 404 instead of a page
@@ -30,24 +30,24 @@ import { buildWhatsappLink } from "@/lib/whatsapp";
  * as a duplicate of another page, which is exactly what a junk URL is.
  */
 export function generateStaticParams() {
-  return REGION_PAGES.map((entry) => ({ region: entry.slug }));
+  return DISTRICT_PAGES.map((entry) => ({ district: entry.slug }));
 }
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ region: string }>;
+  params: Promise<{ district: string }>;
 }) {
-  const { region: slug } = await params;
-  const name = regionFromSlug(slug);
+  const { district: slug } = await params;
+  const name = districtFromSlug(slug);
 
   if (!name) {
-    return { title: "Region not found — LandFlow" };
+    return { title: "District not found — LandFlow" };
   }
 
   return {
-    title: `Land for sale in ${name}, Uganda — LandFlow`,
-    description: `Plots, farms and land for sale in ${name}, Uganda. Every listing is posted by the owner, with the tenure and the documents stated before you enquire.`,
+    title: `Land for sale in ${name} District, Uganda — LandFlow`,
+    description: `Plots, farms and land for sale in ${name} District, Uganda. Every listing states the area it is in, its tenure and the documents the seller holds.`,
   };
 }
 
@@ -58,13 +58,13 @@ export async function generateMetadata({
  * The listings are live data, so they stream in behind a Suspense
  * boundary — the same pattern the homepage uses.
  */
-export default async function RegionPage({
+export default async function DistrictPage({
   params,
 }: {
-  params: Promise<{ region: string }>;
+  params: Promise<{ district: string }>;
 }) {
-  const { region: slug } = await params;
-  const name = regionFromSlug(slug);
+  const { district: slug } = await params;
+  const name = districtFromSlug(slug);
 
   // Thrown BEFORE anything is rendered, so the response is a real 404
   // rather than a 200 with an empty page in it.
@@ -73,34 +73,43 @@ export default async function RegionPage({
   return (
     <main className="page py-12 sm:py-16">
       <PageIntro
-        eyebrow="Region"
+        eyebrow="District"
         title={`Land for sale in ${name}`}
-        lede={`Every plot, farm and piece of land currently posted for sale in ${name}, Uganda. The seller is the person who owns it — you talk to them directly, and you can see the tenure and the documents before you send a word.`}
+        lede={`Every plot, farm and piece of land currently posted for sale in ${name} District. The seller is the person who owns it — you talk to them directly, and you can see the area, the tenure and the documents before you send a word.`}
       />
 
-      <Suspense fallback={<RegionSkeleton />}>
-        <RegionListings name={name} />
+      <Suspense fallback={<DistrictSkeleton />}>
+        <DistrictListings name={name} />
       </Suspense>
 
-      <RegionAdvice name={name} />
+      <DistrictAdvice name={name} />
     </main>
   );
 }
 
-/** The live part: what is actually posted in this region, right now. */
-async function RegionListings({ name }: { name: string }) {
+/** The live part: what is actually posted in this district, right now. */
+async function DistrictListings({ name }: { name: string }) {
   // The listings are live data and the session cookie is read while
   // querying them, so this has to happen inside a request.
   await connection();
 
-  const listings = await getListings({ region: name });
+  const listings = await getListings({ district: name });
   const whatsapp = buildWhatsappLink();
 
-  // The land types actually posted in this region, so the page says
+  // The land types actually posted in this district, so the page says
   // something true rather than listing every type there is.
   const typesHere = [
     ...new Set(listings.map((listing) => listing.land_type)),
   ].filter((type): type is LandType => Boolean(type));
+
+  // The areas agents actually use inside this district.
+  const areasHere = [
+    ...new Set(
+      listings
+        .map((listing) => listing.location)
+        .filter((location): location is string => Boolean(location)),
+    ),
+  ].slice(0, 12);
 
   return (
     <>
@@ -136,6 +145,21 @@ async function RegionListings({ name }: { name: string }) {
         )}
       </div>
 
+      {areasHere.length > 0 ? (
+        <section className="mx-auto mt-10 max-w-5xl">
+          <h2 className="text-xl font-bold tracking-tight text-ink-900">
+            Where in {name} the land is
+          </h2>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {areasHere.map((area) => (
+              <li key={area}>
+                <span className="badge badge-neutral">{area}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section id="listings" className="mx-auto mt-10 max-w-5xl scroll-mt-20">
         <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
           {listings.length > 0
@@ -143,7 +167,7 @@ async function RegionListings({ name }: { name: string }) {
             : `All land in ${name}`}
         </h2>
         <div className="mt-6">
-          <ListingGrid filters={{ region: name }} />
+          <ListingGrid filters={{ district: name }} />
         </div>
       </section>
 
@@ -175,9 +199,9 @@ async function RegionListings({ name }: { name: string }) {
   );
 }
 
-/** The advice that applies to every region, plus the links to the others. */
-function RegionAdvice({ name }: { name: string }) {
-  const others = REGION_PAGES.filter((entry) => entry.region !== name);
+/** The advice that applies to every district, plus the links to the others. */
+function DistrictAdvice({ name }: { name: string }) {
+  const others = DISTRICT_PAGES.filter((entry) => entry.district !== name);
 
   return (
     <>
@@ -186,7 +210,7 @@ function RegionAdvice({ name }: { name: string }) {
           Before you pay for land in {name}
         </h2>
         <p className="mt-3 leading-relaxed text-ink-700">
-          The rules do not change from one region to the next. What changes
+          The rules do not change from one district to the next. What changes
           is the price, the road, and how much of the paperwork the seller
           actually has.
         </p>
@@ -215,20 +239,20 @@ function RegionAdvice({ name }: { name: string }) {
 
       <section className="mx-auto mt-14 max-w-3xl">
         <h2 className="text-xl font-bold tracking-tight text-ink-900">
-          Land in other regions
+          Land in other districts
         </h2>
         <ul className="mt-4 flex flex-wrap gap-2">
           {others.map((entry) => (
             <li key={entry.slug}>
               <Link href={entry.href} className="btn btn-sm btn-secondary">
-                {entry.region}
+                {entry.district}
               </Link>
             </li>
           ))}
         </ul>
         <p className="mt-4">
-          <Link href="/regions" className="font-semibold text-brand-700">
-            All regions →
+          <Link href="/districts" className="font-semibold text-brand-700">
+            All districts →
           </Link>
         </p>
       </section>
@@ -237,7 +261,7 @@ function RegionAdvice({ name }: { name: string }) {
 }
 
 /** The shell that shows while the listings are being read. */
-function RegionSkeleton() {
+function DistrictSkeleton() {
   return (
     <div className="mx-auto mt-12 max-w-5xl">
       <div className="h-40 rounded-2xl bg-sand-100" />

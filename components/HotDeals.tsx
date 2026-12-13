@@ -77,7 +77,7 @@ export default function HotDeals({ deals }: { deals: Listing[] }) {
                   </p>
 
                   <p className="mt-1 text-sm text-ink-500">
-                    {deal.location}, {deal.region}
+                    {deal.location}, {deal.district}
                   </p>
                 </div>
               </Link>

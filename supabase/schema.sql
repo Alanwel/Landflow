@@ -393,7 +393,7 @@ create table if not exists public.listings (
   description text not null default '',
   price       bigint not null check (price > 0),
   location    text not null,
-  region      text not null,
+  district    text not null,
   land_type   text not null default 'residential'
                 check (land_type in ('residential','commercial','agricultural','industrial',
                                      'recreational','ranch','wooded','lakefront','other')),
@@ -429,7 +429,7 @@ create table if not exists public.listings (
 
 create index if not exists listings_status_idx on public.listings (status);
 create index if not exists listings_seller_idx on public.listings (seller_id);
-create index if not exists listings_region_idx on public.listings (region);
+create index if not exists listings_district_idx on public.listings (district);
 create index if not exists listings_tenure_idx on public.listings (land_tenure);
 
 -- `create table if not exists` does NOT add columns to a table that is
@@ -1211,7 +1211,7 @@ grant update (
   description,
   price,
   location,
-  region,
+  district,
   land_type,
   land_tenure,
   plot_size,

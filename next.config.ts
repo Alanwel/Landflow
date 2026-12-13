@@ -69,6 +69,30 @@ const nextConfig: NextConfig = {
     formats: ["image/webp"],
   },
 
+  // The old "region" pages became "district" pages.
+  //
+  // Three of the eight old names are real districts that have a page of
+  // their own. The rest are not live yet, so they go to the district hub
+  // instead of to a 404 — a buyer who typed the old address gets land, not
+  // an error.
+  async redirects() {
+    const live: Record<string, string> = {
+      kampala: "kampala",
+      wakiso: "wakiso",
+      mukono: "mukono",
+    };
+
+    return [
+      { source: "/regions", destination: "/districts", permanent: true },
+      ...Object.entries(live).map(([from, to]) => ({
+        source: `/regions/${from}`,
+        destination: `/districts/${to}`,
+        permanent: true,
+      })),
+      { source: "/regions/:slug", destination: "/districts", permanent: true },
+    ];
+  },
+
   async headers() {
     return [
       {

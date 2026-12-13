@@ -2,7 +2,7 @@
  * WhatsApp — the "we will find the land for you" line.
  *
  * SOME BUYERS CANNOT USE THE MARKETPLACE.
- * They know they want land, they know the region and roughly the budget,
+ * They know they want land, they know the district and roughly the budget,
  * but they do not know how to describe a title deed or what a consent to
  * transfer is. Asking them to fill in a form loses them.
  *
@@ -67,7 +67,7 @@ export function isWhatsappConfigured(): boolean {
 
 export interface WhatsappRequest {
   /** What the buyer is looking for. */
-  region?: string;
+  district?: string;
   landType?: string;
   plotSize?: string;
   tenure?: string;
@@ -100,7 +100,7 @@ export function buildWhatsappMessage(request: WhatsappRequest = {}): string {
 
   lines.push("");
   lines.push("What I am looking for:");
-  lines.push(`- Region: ${request.region || "—"}`);
+  lines.push(`- District: ${request.district || "—"}`);
   lines.push(`- Type of land: ${request.landType || "—"}`);
   lines.push(`- Size: ${request.plotSize || "—"}`);
   lines.push(`- Tenure: ${request.tenure || "—"}`);

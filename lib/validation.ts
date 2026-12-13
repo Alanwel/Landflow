@@ -10,10 +10,11 @@
  */
 import { z } from "zod";
 
-import { DOCUMENT_TYPES, LAND_TENURES, LAND_TYPES, REGIONS } from "./types";
+import { DOCUMENT_TYPES, LAND_TENURES, LAND_TYPES } from "./types";
+import { DISTRICTS } from "./districts";
 
 const landTypeEnum = z.enum(LAND_TYPES);
-const regionEnum = z.enum(REGIONS);
+const districtEnum = z.enum(DISTRICTS);
 const landTenureEnum = z.enum(LAND_TENURES);
 const documentEnum = z.enum(DOCUMENT_TYPES);
 
@@ -43,7 +44,7 @@ export const listingSchema = z.object({
     .trim()
     .min(3, "Say where the land is")
     .max(120, "Keep the location under 120 characters"),
-  region: regionEnum,
+  district: districtEnum,
   land_type: landTypeEnum,
 
   /**

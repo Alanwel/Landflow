@@ -16,7 +16,7 @@ export default async function ListingGrid({
     return (
       <EmptyState
         title="No land matches those filters"
-        message="Try clearing the region, widening the price, or searching for a district or town instead."
+        message="Try clearing the district, widening the price, or searching for an area or town instead."
         action={
           <Link href="/" className="btn btn-secondary">
             Clear all filters

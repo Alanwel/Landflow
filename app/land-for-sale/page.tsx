@@ -13,7 +13,7 @@ export const metadata = {
 /**
  * The land-type hub.
  *
- * The same job as the region hub, for the other half of how people look for
+ * The same job as the district hub, for the other half of how people look for
  * land: not where, but what for.
  */
 export default function LandTypeHubPage() {

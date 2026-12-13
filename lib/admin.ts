@@ -67,14 +67,14 @@ export async function getAdminOverview(): Promise<{
     supabase
       .from("listings")
       .select(
-        "id, title, description, price, location, region, land_type, status, seller_id, created_at",
+        "id, title, description, price, location, district, land_type, status, seller_id, created_at",
       )
       .order("created_at", { ascending: false })
       .limit(300),
     supabase
       .from("listing_enquiries")
       .select(
-        "id, listing_id, buyer_id, buyer_name, buyer_email, buyer_phone, message, status, created_at, listing:listings(id, title, location, region, land_type, status, seller_id)",
+        "id, listing_id, buyer_id, buyer_name, buyer_email, buyer_phone, message, status, created_at, listing:listings(id, title, location, district, land_type, status, seller_id)",
       )
       .order("created_at", { ascending: false })
       .limit(300),
@@ -157,7 +157,7 @@ export async function getAdminOverview(): Promise<{
 
 /**
  * Edit any listing. An admin can correct a typo, fix a price, or move a
- * listing to another region.
+ * listing to another district.
  *
  * Every write asks for the rows it changed. RLS filters a blocked update to
  * zero rows and raises NO error, so an empty answer is the only proof that
@@ -170,7 +170,7 @@ export async function adminUpdateListing(
     description?: string;
     price?: number;
     location?: string;
-    region?: string;
+    district?: string;
     land_type?: string;
     land_tenure?: string;
     plot_size?: string;
@@ -571,7 +571,7 @@ export async function getAdminDealListings(): Promise<{
   const result = await supabase
     .from("listings")
     .select(
-      "id, title, price, location, region, status, is_deal, deal_label, deal_expires_at",
+      "id, title, price, location, district, status, is_deal, deal_label, deal_expires_at",
     )
     .eq("status", "active")
     .order("is_deal", { ascending: false })
@@ -597,7 +597,7 @@ export async function getAdminDealListings(): Promise<{
       title: r.title,
       price: r.price,
       location: r.location,
-      region: r.region,
+      district: r.district,
       coverUrl: covers.get(r.id) ?? null,
       isDeal: r.is_deal,
       dealLabel: r.deal_label,
@@ -664,7 +664,7 @@ type DealListingRow = {
   title: string;
   price: number;
   location: string;
-  region: string;
+  district: string;
   status: string;
   is_deal: boolean;
   deal_label: string | null;
@@ -677,7 +677,7 @@ export interface AdminDealListing {
   title: string;
   price: number;
   location: string;
-  region: string;
+  district: string;
   coverUrl: string | null;
   isDeal: boolean;
   dealLabel: string | null;

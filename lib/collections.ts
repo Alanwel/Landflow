@@ -1,4 +1,5 @@
-import { LAND_TYPES, REGIONS, type LandType, type Region } from "./types";
+import { LAND_TYPES, type LandType } from "./types";
+import { DISTRICTS, type District } from "./districts";
 
 /**
  * The URL slugs for the collection pages.
@@ -16,8 +17,8 @@ export function slugify(value: string): string {
 }
 
 /** The slug for a region, e.g. "Fort Portal" -> "fort-portal". */
-export function regionSlug(region: Region): string {
-  return slugify(region);
+export function districtSlug(district: District): string {
+  return slugify(district);
 }
 
 /** The slug for a land type, e.g. "residential" -> "residential". */
@@ -31,8 +32,8 @@ export function landTypeSlug(type: LandType): string {
  * A slug that is not one of ours is a 404, not a blank page. That keeps
  * the sitemap honest and stops the site collecting junk URLs.
  */
-export function regionFromSlug(slug: string): Region | null {
-  const match = REGIONS.find((region) => regionSlug(region) === slug);
+export function districtFromSlug(slug: string): District | null {
+  const match = DISTRICTS.find((district) => districtSlug(district) === slug);
   return match ?? null;
 }
 
@@ -43,10 +44,10 @@ export function landTypeFromSlug(slug: string): LandType | null {
 }
 
 /** Every region page's address, for the sitemap and the footer. */
-export const REGION_PAGES = REGIONS.map((region) => ({
-  region,
-  slug: regionSlug(region),
-  href: `/regions/${regionSlug(region)}`,
+export const DISTRICT_PAGES = DISTRICTS.map((district) => ({
+  district,
+  slug: districtSlug(district),
+  href: `/districts/${districtSlug(district)}`,
 }));
 
 /** Every land-type page's address, for the sitemap and the footer. */

@@ -15,10 +15,10 @@ answer enquiries.
 
 | | |
 |---|---|
-| **Browse** | Every listing is public. Filter by region, land type, tenure, plot size, documents and price; search across title, description and location. |
-| **Post land** | A signed-in owner posts a listing with title, description, price, location, region, type, tenure, plot size and the documents they hold. |
+| **Browse** | Every listing is public. Filter by district, land type, tenure, plot size, documents and price; search across title, description and location. |
+| **Post land** | A signed-in owner posts a listing with title, description, price, location, district, type, tenure, plot size and the documents they hold. |
 | **Land details** | Every listing states its tenure — mailo, freehold, leasehold, customary or agreement only — and which documents the seller actually holds. Buyers filter on both, because that is what decides whether a purchase is safe. |
-| **Custom land requests** | A buyer who cannot find the right land sends one WhatsApp message to the LandFlow team, with region, size, tenure and budget already filled in. |
+| **Custom land requests** | A buyer who cannot find the right land sends one WhatsApp message to the LandFlow team, with district, size, tenure and budget already filled in. |
 | **Send an enquiry** | Any visitor can ask the seller a question from the listing page — no account needed. It lands in the seller's dashboard. |
 | **Seller inbox** | The owner sees every enquiry on their land, and can mark it new / read / replied / closed. |
 | **Buyer view** | Signed-in buyers see every enquiry they sent, and can withdraw one. |

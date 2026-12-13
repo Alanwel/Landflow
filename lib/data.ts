@@ -34,7 +34,7 @@ import type {
 /* -------------------------------------------------------------------------- */
 
 const LISTING_COLUMNS =
-  "id, title, description, price, location, region, land_type, land_tenure, plot_size, documents, status, seller_id, created_at";
+  "id, title, description, price, location, district, land_type, land_tenure, plot_size, documents, status, seller_id, created_at";
 
 /** The same listing, plus the three hot-deal columns. */
 const DEAL_LISTING_COLUMNS =
@@ -178,7 +178,7 @@ export async function getListings(
       );
     }
   }
-  if (filters.region) q = q.eq("region", filters.region);
+  if (filters.district) q = q.eq("district", filters.district);
   if (filters.land_type) q = q.eq("land_type", filters.land_type);
   if (filters.max_price) q = q.lte("price", filters.max_price);
 
@@ -357,7 +357,7 @@ export async function createListing(
     description: string;
     price: number;
     location: string;
-    region: string;
+    district: string;
     land_type: string;
     land_tenure: string;
     plot_size?: string;
@@ -376,7 +376,7 @@ export async function createListing(
         description: input.description,
         price: input.price,
         location: input.location,
-        region: input.region,
+        district: input.district,
         land_type: input.land_type,
         land_tenure: input.land_tenure,
         plot_size: input.plot_size?.trim() ? input.plot_size.trim() : null,
@@ -511,7 +511,7 @@ export async function getEnquiriesForUser(userId: string) {
     await supabase
       .from("listing_enquiries")
       .select(
-        "id, listing_id, buyer_id, buyer_name, buyer_email, buyer_phone, message, status, created_at, listing:listings(id, title, location, region, land_type, status, seller_id)",
+        "id, listing_id, buyer_id, buyer_name, buyer_email, buyer_phone, message, status, created_at, listing:listings(id, title, location, district, land_type, status, seller_id)",
       )
       .order("created_at", { ascending: false })
       .limit(100),
@@ -780,7 +780,7 @@ export async function getOperatorOverview(): Promise<{
     supabase
       .from("listing_enquiries")
       .select(
-        "id, listing_id, buyer_id, buyer_name, buyer_email, buyer_phone, message, status, created_at, listing:listings(id, title, location, region, land_type, status, seller_id)",
+        "id, listing_id, buyer_id, buyer_name, buyer_email, buyer_phone, message, status, created_at, listing:listings(id, title, location, district, land_type, status, seller_id)",
       )
       .order("created_at", { ascending: false })
       .limit(200),
@@ -908,7 +908,7 @@ export type EnquiryRow = {
         id: string;
         title: string;
         location: string;
-        region: string;
+        district: string;
         land_type: string;
         status: string;
         seller_id: string;

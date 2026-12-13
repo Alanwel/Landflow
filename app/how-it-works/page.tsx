@@ -10,9 +10,9 @@ const STEPS = [
   {
     n: "01",
     title: "Browse the marketplace",
-    body: "Every listing on LandFlow is posted by the person who owns the land. Filter by region, type, tenure and price to find what you are looking for. There is no account needed to browse.",
+    body: "Every listing on LandFlow is posted by the person who owns the land. Filter by district, type, tenure and price to find what you are looking for. There is no account needed to browse.",
     points: [
-      "Search across every region of Uganda",
+      "Search across every district of Uganda",
       "Filter by land type, tenure and maximum price",
       "Filter by plot size or by the documents the seller holds",
       "Save listings to come back to later",

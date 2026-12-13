@@ -9,7 +9,8 @@ import {
   adminUpdateListingAction,
 } from "@/app/actions";
 import { initialFormState } from "@/lib/form-state";
-import { LAND_TYPES, REGIONS } from "@/lib/types";
+import { LAND_TYPES } from "@/lib/types";
+import { DISTRICTS } from "@/lib/districts";
 import { Spinner } from "@/components/States";
 import type { Listing } from "@/lib/types";
 
@@ -78,7 +79,7 @@ export default function AdminListingRow({
             </span>
           </div>
           <p className="mt-1 text-sm text-ink-500">
-            {listing.location}, {listing.region} ·{" "}
+            {listing.location}, {listing.district} ·{" "}
             {TYPE_LABELS[listing.land_type] ?? listing.land_type} ·{" "}
             <span className="font-semibold text-brand-700">
               {listing.price.toLocaleString()} UGX
@@ -168,17 +169,17 @@ export default function AdminListingRow({
 
             <div>
               <label className="field-label" htmlFor={`r-${listing.id}`}>
-                Region
+                District
               </label>
               <select
                 id={`r-${listing.id}`}
-                name="region"
-                defaultValue={listing.region}
+                name="district"
+                defaultValue={listing.district}
                 className="field"
               >
-                {REGIONS.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
+                {DISTRICTS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
                   </option>
                 ))}
               </select>

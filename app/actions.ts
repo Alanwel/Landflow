@@ -86,7 +86,7 @@ export async function createListingAction(
     description: formData.get("description"),
     price: formData.get("price"),
     location: formData.get("location"),
-    region: formData.get("region"),
+    district: formData.get("district"),
     land_type: formData.get("land_type"),
     land_tenure: formData.get("land_tenure"),
     plot_size: formData.get("plot_size") ?? "",
@@ -291,8 +291,8 @@ export async function adminUpdateListingAction(
   const location = String(formData.get("location") ?? "").trim();
   if (location) patch.location = location.slice(0, 120);
 
-  const region = String(formData.get("region") ?? "").trim();
-  if (region) patch.region = region;
+  const district = String(formData.get("district") ?? "").trim();
+  if (district) patch.district = district;
 
   const landType = String(formData.get("land_type") ?? "").trim();
   if (landType) patch.land_type = landType;

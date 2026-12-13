@@ -111,7 +111,7 @@ export default function BannerFields({
           defaultValue={banner?.linkHref ?? ""}
           className="field"
           maxLength={300}
-          placeholder="/listings?region=Wakiso"
+          placeholder="/?district=Wakiso"
         />
         <p className="field-hint">
           A page on this site, starting with /, or an https:// address.

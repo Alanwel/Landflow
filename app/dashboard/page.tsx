@@ -132,7 +132,7 @@ async function DashboardContent({
           {listings.length === 0 ? (
             <EmptyState
               title="You have not posted any land yet"
-              message="Post a listing and buyers in your region will find it."
+              message="Post a listing and buyers in your district will find it."
               action={
                 <Link href="/list-your-land" className="btn btn-primary">
                   Post your land
@@ -154,7 +154,7 @@ async function DashboardContent({
                       {listing.title}
                     </Link>
                     <p className="mt-1 text-xs text-ink-500">
-                      {listing.location} · {listing.region} ·{" "}
+                      {listing.location} · {listing.district} ·{" "}
                       <span className="capitalize">{listing.status}</span>
                     </p>
                   </div>

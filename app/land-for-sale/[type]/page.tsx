@@ -16,7 +16,7 @@ import { buildWhatsappLink } from "@/lib/whatsapp";
  *
  * "Agricultural land for sale in Uganda" is what somebody with a farm in
  * mind types into Google. The page carries the land of that type from every
- * region, and says what the type means in practice — what you can do with
+ * district, and says what the type means in practice — what you can do with
  * it, and what the zoning decides.
  */
 

@@ -9,9 +9,9 @@ import {
   LAND_TENURES,
   LAND_TYPE_LABELS,
   PLOT_SIZES,
-  REGIONS,
   TENURE_LABELS,
 } from "@/lib/types";
+import { DISTRICTS } from "@/lib/districts";
 
 export default function FilterBar() {
   const router = useRouter();
@@ -50,7 +50,7 @@ export default function FilterBar() {
 
   const hasFilters =
     params.get("q") ||
-    params.get("region") ||
+    params.get("district") ||
     params.get("type") ||
     params.get("tenure") ||
     params.get("size") ||
@@ -72,16 +72,16 @@ export default function FilterBar() {
         </label>
 
         <label className="flex flex-col">
-          <span className="field-label">Region</span>
+          <span className="field-label">District</span>
           <select
             className="field"
-            value={params.get("region") ?? ""}
-            onChange={(e) => update("region", e.target.value)}
+            value={params.get("district") ?? ""}
+            onChange={(e) => update("district", e.target.value)}
           >
-            <option value="">All regions</option>
-            {REGIONS.map((r) => (
-              <option key={r} value={r}>
-                {r}
+            <option value="">All districts</option>
+            {DISTRICTS.map((d) => (
+              <option key={d} value={d}>
+                {d}
               </option>
             ))}
           </select>

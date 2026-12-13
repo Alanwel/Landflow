@@ -13,7 +13,7 @@ import {
   LAND_TYPE_BLURBS,
   LAND_TYPE_LABELS,
   LAND_TYPES,
-  REGIONS,
+  DISTRICTS,
   type ListingFilters,
 } from "@/lib/types";
 
@@ -84,7 +84,7 @@ export default function Home({
               {
                 n: "01",
                 title: "Browse and filter",
-                body: "Search by region, type and price. Save anything you want to come back to.",
+                body: "Search by district, type and price. Save anything you want to come back to.",
               },
               {
                 n: "02",
@@ -129,12 +129,12 @@ export default function Home({
               </Link>
             </div>
             <dl className="grid grid-cols-2 gap-4">
-              {REGIONS.slice(0, 6).map((region) => (
-                <div key={region} className="rounded-xl bg-sand-100 px-4 py-3">
+              {DISTRICTS.slice(0, 6).map((district) => (
+                <div key={district} className="rounded-xl bg-sand-100 px-4 py-3">
                   <dt className="text-xs font-semibold tracking-wide text-ink-500 uppercase">
-                    Region
+                    District
                   </dt>
-                  <dd className="mt-1 font-semibold text-ink-900">{region}</dd>
+                  <dd className="mt-1 font-semibold text-ink-900">{district}</dd>
                 </div>
               ))}
             </dl>
@@ -175,7 +175,7 @@ async function Marketplace({
 
   const filters: ListingFilters = {
     query: first(sp.q) || undefined,
-    region: first(sp.region) || undefined,
+    district: first(sp.district) || undefined,
     land_type: first(sp.type) || undefined,
     land_tenure: first(sp.tenure) || undefined,
     plot_size: first(sp.size) || undefined,
@@ -257,7 +257,7 @@ function TextHero() {
             <span className="text-brand-700">Talk to the owner.</span>
           </h1>
           <p className="lede">
-            Plots, farms and commercial land across every region of Uganda —
+            Plots, farms and commercial land across every district of Uganda —
             listed by the people who own them. Browse without an account, save
             what you like, and send your questions straight to the seller.
           </p>

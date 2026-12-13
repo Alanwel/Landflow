@@ -106,7 +106,7 @@ async function ListingContent({
                 Location
               </dt>
               <dd className="mt-1.5 font-medium text-ink-900">
-                {listing.location}, {listing.region}
+                {listing.location}, {listing.district}
               </dd>
             </div>
             <div>
@@ -230,7 +230,7 @@ async function ListingContent({
             className="mt-5"
             listingTitle={listing.title}
             listingReference={listing.id.slice(0, 8)}
-            region={listing.region}
+            district={listing.district}
             landType={LAND_TYPE_LABELS[listing.land_type] ?? listing.land_type}
             plotSize={listing.plot_size ?? undefined}
             tenure={

@@ -48,7 +48,7 @@ export default function AdminDealRow({ listing }: { listing: AdminDealListing })
             ) : null}
           </div>
           <p className="mt-1 text-sm text-ink-500">
-            {listing.location}, {listing.region} ·{" "}
+            {listing.location}, {listing.district} ·{" "}
             <span className="font-semibold text-brand-700">
               {formatUgx(listing.price)}
             </span>

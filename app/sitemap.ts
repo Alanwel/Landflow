@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { LAND_TYPE_PAGES, REGION_PAGES } from "@/lib/collections";
+import { DISTRICT_PAGES, LAND_TYPE_PAGES } from "@/lib/collections";
 import { getListings } from "@/lib/data";
 
 const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://landown.vercel.app").replace(
@@ -29,7 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${base}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
-    { url: `${base}/regions`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${base}/districts`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/land-for-sale`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/how-it-works`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/list-your-land`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
@@ -44,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
   ];
 
-  const regionPages: MetadataRoute.Sitemap = REGION_PAGES.map((entry) => ({
+  const districtPages: MetadataRoute.Sitemap = DISTRICT_PAGES.map((entry) => ({
     url: `${base}${entry.href}`,
     lastModified: now,
     changeFrequency: "daily",
@@ -65,5 +65,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.9,
   }));
 
-  return [...staticPages, ...regionPages, ...typePages, ...listingPages];
+  return [...staticPages, ...districtPages, ...typePages, ...listingPages];
 }
