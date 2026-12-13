@@ -45,9 +45,25 @@ export async function generateMetadata({
 
   if (!listing) notFound();
 
+  const description = `${listing.location}, ${listing.district}. ${formatUgx(listing.price)}. ${listing.land_tenure ? TENURE_LABELS[listing.land_tenure] ?? listing.land_tenure : "Tenure not stated"} — posted by the owner on LandFlow.`;
+
   return {
     title: listing.title,
-    description: `${listing.location}, ${listing.district}. ${formatUgx(listing.price)}. ${listing.land_tenure ? TENURE_LABELS[listing.land_tenure] ?? listing.land_tenure : "Tenure not stated"} — posted by the owner on LandFlow.`,
+    description,
+    // The share card points at THIS listing, not at the homepage. This is
+    // the link an agent sends into a WhatsApp group, so it has to carry
+    // the place, the price and the land's own address.
+    openGraph: {
+      title: listing.title,
+      description,
+      url: `/listings/${id}`,
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: listing.title,
+      description,
+    },
   };
 }
 

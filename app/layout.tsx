@@ -30,6 +30,17 @@ export const metadata: Metadata = {
       "A digital land marketplace for Uganda. Browse listings, save the ones you like, and send enquiries straight to the seller.",
     type: "website",
     locale: "en_UG",
+    // The address the share card points at. metadataBase is
+    // www.lyesadev.sbs, so this resolves to the site's own address.
+    url: "/",
+  },
+  // WhatsApp, X and Facebook all read these when somebody shares a link.
+  // Without a card, a shared listing link shows as a bare URL.
+  twitter: {
+    card: "summary_large_image",
+    title: "LandFlow — Land for sale in Uganda",
+    description:
+      "A digital land marketplace for Uganda. Browse listings, save the ones you like, and send enquiries straight to the seller.",
   },
   robots: { index: true, follow: true },
 };
