@@ -27,6 +27,30 @@ const DOCUMENT_ORDER = [
   "zoning",
 ];
 
+/**
+ * The page's own title and description.
+ *
+ * A listing page used to carry the site's generic title, so every link an
+ * agent shared showed the site name instead of the land. getListing() is
+ * wrapped in React's cache(), so this costs no extra database read - the
+ * page body reads the same row.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const listing = await getListing(id);
+
+  if (!listing) notFound();
+
+  return {
+    title: listing.title,
+    description: `${listing.location}, ${listing.district}. ${formatUgx(listing.price)}. ${listing.land_tenure ? TENURE_LABELS[listing.land_tenure] ?? listing.land_tenure : "Tenure not stated"} — posted by the owner on LandFlow.`,
+  };
+}
+
 async function ListingContent({
   params,
 }: {

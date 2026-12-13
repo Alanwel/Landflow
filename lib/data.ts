@@ -15,6 +15,7 @@
  *      the answer is empty.
  */
 import "server-only";
+import { cache } from "react";
 
 import { createClient } from "@/lib/supabase/server";
 import { DataError, isMissingSchema, unwrap, unwrapMaybe } from "@/lib/db";
@@ -202,7 +203,15 @@ export async function getListings(
   return decorate(rows as Listing[]);
 }
 
-export async function getListing(id: string): Promise<Listing | null> {
+/**
+ * One listing, or null.
+ *
+ * Wrapped in React's `cache()` so that the page and its metadata share a
+ * SINGLE database read per request. The metadata function reads the same
+ * row to build the page's own title and description, and without this the
+ * listing would be read twice on every visit.
+ */
+export const getListing = cache(async (id: string): Promise<Listing | null> => {
   const supabase = await createClient();
 
   const row = unwrapMaybe(
@@ -214,7 +223,7 @@ export async function getListing(id: string): Promise<Listing | null> {
 
   const [withSeller] = await decorate([row as Listing]);
   return withSeller ?? null;
-}
+});
 
 export async function getMyListings(userId: string): Promise<Listing[]> {
   const supabase = await createClient();
