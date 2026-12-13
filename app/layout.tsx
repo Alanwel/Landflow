@@ -17,6 +17,11 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  // Each page says what its own address is. "./" is resolved against the
+  // page being rendered, so /districts/wakiso points at /districts/wakiso
+  // and not at the home page. Without this, a search engine sees 52 pages
+  // that look alike and has to guess which one is the real one.
+  alternates: { canonical: "./" },
   title: {
     default: "LandFlow — Land for sale in Uganda",
     template: "%s — LandFlow",

@@ -52,6 +52,9 @@ export async function generateMetadata({
   return {
     title: listing.title,
     description,
+    // A page that writes its own metadata does not inherit the canonical
+    // from the layout, so this one states its own address.
+    alternates: { canonical: `/listings/${id}` },
     // The share card points at THIS listing, not at the homepage. This is
     // the link an agent sends into a WhatsApp group, so it has to carry
     // the place, the price and the land's own address.
