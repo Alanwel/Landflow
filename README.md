@@ -56,6 +56,69 @@ The role itself is one boolean on the profile, read through a SECURITY DEFINER
 helper. It has to be `security definer`: a plain subquery would run as the
 *caller*, and `profiles` is owner-only, so it could never see the flag.
 
+## What comes next
+
+Things that are planned but **not built**. Nothing here is started, and
+nothing here should be built without a reason.
+
+### Agencies and commission
+
+Let an agency post land on LandFlow and pay a commission when a buyer
+connects. It needs its own table, a staff-only ledger (customer connected →
+closed → commission owed → paid) and an admin tab. The groundwork is
+designed but not written.
+
+### Sponsor placements
+
+Sell placements directly to land practices, surveyors, banks and building
+suppliers. The placement code is **already live** — a strip on the
+homepage, a card at the bottom of a listing's sidebar, and a card inside
+the guide pages — and the `sponsors` table exists and is empty.
+
+What is missing:
+
+- an admin tab to add, edit and switch sponsors on and off
+- the outreach pack: the WhatsApp pitch, the email, and a one-page
+  sponsorship agreement
+- the pricing sheet
+
+Until a sponsor is added, the site shows nothing at all.
+
+The one rule: a sponsor must never be mistakable for a listing. No price,
+no photograph of land, no listing wording, and always a visible
+SPONSORED label in grey. Green is reserved for content the site stands
+behind.
+
+### Copy honesty pass
+
+About ten strings across the site still promise more than the site can
+deliver — including the social share card. It has not been done.
+
+### Per-agency pages
+
+A page per agency for X promotion, so an agency has something to link to
+when they tell their clients about LandFlow.
+
+### Photos on Cloudflare R2
+
+The listing photos still live in Supabase Storage. R2 has no egress
+charges, which matters once the photo library is real. The index table
+stays in Postgres; only the files move.
+
+### Known gaps
+
+- A deleted listing's page returns 200 with the 404 page inside it. The
+  content is right, the status is not. Every other 404 on the site is
+  real.
+- The 25 district pages with no listings are nearly identical to each
+  other, and all of them are in the sitemap. That is thin content, and it
+  is worth fixing for ordinary search results, not only for ad networks.
+- `NEXT_PUBLIC_CONTACT_EMAIL` is still unset. The contact page works on
+  WhatsApp and on a personal Gmail address; a mailbox of the business'
+  own would be better.
+- The homepage banner is empty until a real photo is uploaded at
+  `/admin?tab=banner`.
+
 ## Stack
 
 | Piece | Version | Why |
