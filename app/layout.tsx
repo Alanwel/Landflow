@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
 import WhatsAppFab from "@/components/WhatsAppFab";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // next/font downloads and self-hosts the font at build time —
@@ -15,9 +16,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.lyesadev.sbs",
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "LandFlow — Land for sale in Uganda",
     template: "%s — LandFlow",

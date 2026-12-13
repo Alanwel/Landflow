@@ -1,9 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.lyesadev.sbs").replace(
-  /\/$/,
-  "",
-);
+import { SITE_HOST, SITE_URL } from "@/lib/site";
 
 /**
  * robots.txt.
@@ -31,7 +28,7 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: `${base}/sitemap.xml`,
-    host: base,
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_HOST,
   };
 }

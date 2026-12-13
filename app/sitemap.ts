@@ -2,11 +2,7 @@ import type { MetadataRoute } from "next";
 
 import { DISTRICT_PAGES, LAND_TYPE_PAGES } from "@/lib/collections";
 import { getListings } from "@/lib/data";
-
-const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.lyesadev.sbs").replace(
-  /\$/,
-  "",
-);
+import { SITE_URL } from "@/lib/site";
 
 /**
  * The sitemap.
@@ -28,38 +24,38 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticPages: MetadataRoute.Sitemap = [
-    { url: `${base}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
-    { url: `${base}/districts`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${base}/land-for-sale`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${base}/how-it-works`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/list-your-land`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/land-tenure`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/documents-explained`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/avoid-land-fraud`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/trust-and-safety`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/faq`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${base}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${base}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${base}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
+    { url: `${SITE_URL}/districts`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/land-for-sale`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/how-it-works`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/list-your-land`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/land-tenure`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/documents-explained`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/avoid-land-fraud`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/trust-and-safety`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/faq`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${SITE_URL}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${SITE_URL}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
   ];
 
   const districtPages: MetadataRoute.Sitemap = DISTRICT_PAGES.map((entry) => ({
-    url: `${base}${entry.href}`,
+    url: `${SITE_URL}${entry.href}`,
     lastModified: now,
     changeFrequency: "daily",
     priority: 0.8,
   }));
 
   const typePages: MetadataRoute.Sitemap = LAND_TYPE_PAGES.map((entry) => ({
-    url: `${base}${entry.href}`,
+    url: `${SITE_URL}${entry.href}`,
     lastModified: now,
     changeFrequency: "daily",
     priority: 0.8,
   }));
 
   const listingPages: MetadataRoute.Sitemap = listings.map((listing) => ({
-    url: `${base}/listings/${listing.id}`,
+    url: `${SITE_URL}/listings/${listing.id}`,
     lastModified: new Date(listing.created_at),
     changeFrequency: "weekly",
     priority: 0.9,

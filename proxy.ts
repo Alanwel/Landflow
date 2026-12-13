@@ -1,13 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
+import { PREVIOUS_HOSTS, SITE_APEX, SITE_HOST } from "@/lib/site";
 
 /**
- * The site lives on lyesadev.sbs. landown.vercel.app is the old address,
- * and it forwards people there instead of serving a second copy of the
- * same site.
+ * One address for the site.
  *
- * Why this matters: two hosts serving identical pages make Google pick
- * one and drop the other from the index. One address, one site.
+ * landown.vercel.app is the old Vercel address, lyesadev.sbs and its www
+ * are the address the site used before. All of them forward to the current
+ * address instead of serving a second copy of the same pages, because two
+ * hosts serving identical pages make Google pick one and drop the other
+ * from the index.
  *
  * The path and the query string are kept, so an old link to a listing
  * still lands on that listing.
@@ -16,10 +18,10 @@ import { updateSession } from "@/lib/supabase/proxy";
  * rule that matches on the Host header does not fire on Vercel's edge,
  * where the header never reaches the matcher. The proxy sees the real
  * request, so it can read the host itself.
+ *
+ * The address itself comes from lib/site.ts, so changing the domain is
+ * one env change and one redeploy.
  */
-const OLD_HOST = "landown.vercel.app";
-const NEW_HOST = "www.lyesadev.sbs";
-
 export async function proxy(request: NextRequest) {
   // Vercel may hand the function an internal host and put the one the
   // visitor typed in x-forwarded-host, so all three are checked.
@@ -31,10 +33,20 @@ export async function proxy(request: NextRequest) {
     .filter((value): value is string => Boolean(value))
     .map((value) => value.split(",")[0].split(":")[0].trim());
 
-  if (candidates.includes(OLD_HOST)) {
+  // The host the visitor actually typed. The first candidate that is an
+  // address this site answers to wins, and an unknown host - a preview
+  // deployment, for instance - is left alone.
+  const visited = candidates.find(
+    (host) =>
+      host === SITE_HOST ||
+      host === SITE_APEX ||
+      PREVIOUS_HOSTS.includes(host),
+  );
+
+  if (visited && visited !== SITE_HOST) {
     const url = request.nextUrl.clone();
     url.protocol = "https";
-    url.hostname = NEW_HOST;
+    url.hostname = SITE_HOST;
     url.port = "";
     return NextResponse.redirect(url, 308);
   }
