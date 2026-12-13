@@ -43,13 +43,25 @@ export async function proxy(request: NextRequest) {
       PREVIOUS_HOSTS.includes(host),
   );
 
+  const url = request.nextUrl.clone();
+  let redirect = false;
+
   if (visited && visited !== SITE_HOST) {
-    const url = request.nextUrl.clone();
     url.protocol = "https";
     url.hostname = SITE_HOST;
     url.port = "";
-    return NextResponse.redirect(url, 308);
+    redirect = true;
   }
+
+  // The home page is also served at /index. That is a second address for
+  // one page, and a search engine has to choose between them, so the one
+  // that is not wanted is sent to the one that is.
+  if (url.pathname === "/index" || url.pathname === "/index/") {
+    url.pathname = "/";
+    redirect = true;
+  }
+
+  if (redirect) return NextResponse.redirect(url, 308);
 
   return await updateSession(request);
 }

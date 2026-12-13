@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -5,6 +6,7 @@ import { connection } from "next/server";
 import FilterBar from "@/components/FilterBar";
 import HeroBanner from "@/components/HeroBanner";
 import HotDeals from "@/components/HotDeals";
+import { SITE_URL } from "@/lib/site";
 import ListingGrid from "@/components/ListingGrid";
 import SponsorStrip from "@/components/SponsorStrip";
 import WhatsAppRequest from "@/components/WhatsAppRequest";
@@ -18,6 +20,16 @@ import {
   DISTRICTS,
   type ListingFilters,
 } from "@/lib/types";
+
+/**
+ * The home page is served out of index.html, so a relative canonical
+ * resolves to /index - and then Bing treats the home page as an
+ * alternate of a duplicate of itself and refuses to index it. The
+ * address is written out in full instead.
+ */
+export const metadata: Metadata = {
+  alternates: { canonical: SITE_URL },
+};
 
 export default function Home({
   searchParams,
