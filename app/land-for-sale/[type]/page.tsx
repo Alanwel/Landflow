@@ -45,7 +45,7 @@ export async function generateMetadata({
 
   return {
     title: `${label} land for sale in Uganda — LandFlow`,
-    description: `${label} land for sale across Uganda, posted by the owners themselves. Every listing states the tenure and the documents the seller holds.`,
+    description: `${label} land for sale by district and area, posted by the owners themselves. Every listing states the tenure and the documents the seller holds.`,
   };
 }
 

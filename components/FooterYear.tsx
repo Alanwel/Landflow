@@ -14,7 +14,7 @@ export default async function FooterYear() {
 
   return (
     <>
-      &copy; {new Date().getFullYear()} LandFlow. Land for sale across Uganda.
+      &copy; {new Date().getFullYear()} LandFlow. Land for sale by district and area.
     </>
   );
 }
