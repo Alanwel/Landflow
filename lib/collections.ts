@@ -4,7 +4,7 @@ import { DISTRICTS, type District } from "./districts";
 /**
  * The URL slugs for the collection pages.
  *
- * "/regions/fort-portal" and "/land-for-sale/agricultural" are the addresses
+ * "/districts/wakiso" and "/land-for-sale/agricultural" are the addresses
  * a buyer would actually type, and the ones a search engine can rank. The
  * slug is derived from the label, so there is one source of truth for the
  * name, the slug and the page.
@@ -16,7 +16,7 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** The slug for a region, e.g. "Fort Portal" -> "fort-portal". */
+/** The slug for a district, e.g. "Wakiso" -> "wakiso". */
 export function districtSlug(district: District): string {
   return slugify(district);
 }
@@ -27,7 +27,7 @@ export function landTypeSlug(type: LandType): string {
 }
 
 /**
- * The region behind a slug, or null.
+ * The district behind a slug, or null.
  *
  * A slug that is not one of ours is a 404, not a blank page. That keeps
  * the sitemap honest and stops the site collecting junk URLs.
@@ -43,7 +43,7 @@ export function landTypeFromSlug(slug: string): LandType | null {
   return match ?? null;
 }
 
-/** Every region page's address, for the sitemap and the footer. */
+/** Every district page's address, for the sitemap and the footer. */
 export const DISTRICT_PAGES = DISTRICTS.map((district) => ({
   district,
   slug: districtSlug(district),

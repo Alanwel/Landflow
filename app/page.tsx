@@ -257,9 +257,10 @@ function TextHero() {
             <span className="text-brand-700">Talk to the owner.</span>
           </h1>
           <p className="lede">
-            Plots, farms and commercial land across every district of Uganda —
-            listed by the people who own them. Browse without an account, save
-            what you like, and send your questions straight to the seller.
+            Plots, farms and commercial land by district and area, starting
+            with the Central region — listed by the people who own them.
+            Browse without an account, save what you like, and send your
+            questions straight to the seller.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#listings" className="btn btn-primary">
