@@ -21,8 +21,10 @@ export const metadata: Metadata = {
     default: "LandFlow — Land for sale in Uganda",
     template: "%s — LandFlow",
   },
+  // Bing and Google both cut this off around 160 characters. The old one
+  // ran to 245 and was reported as too long.
   description:
-    "Browse residential, commercial, agricultural and industrial land by district and area, starting with the Central region. Every listing states its tenure and the documents the seller holds. Post your own land free and talk directly to the seller.",
+    "Land for sale in Uganda by district and area. Every listing states the tenure and the documents the seller holds. Post your land free and talk to the seller.",
   openGraph: {
     title: "LandFlow — Land for sale in Uganda",
     description:

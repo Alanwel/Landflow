@@ -19,6 +19,7 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { DataError, toMessage } from "@/lib/db";
+import { notifyIndexNow } from "@/lib/indexnow";
 import {
   adminDeleteBanner,
   adminDeleteEnquiry,
@@ -100,11 +101,16 @@ export async function createListingAction(
     return fail("Please check the highlighted fields.", fieldErrors(parsed.error));
   }
 
+  let created: { id: string };
   try {
-    await createListing(user.id, parsed.data);
+    created = await createListing(user.id, parsed.data);
   } catch (error) {
     return fail(toMessage(error, "Your listing could not be posted."));
   }
+
+  // A new listing is a new page. Tell the search engines about it now
+  // instead of waiting for the next crawl to turn up.
+  await notifyIndexNow([`/listings/${created.id}`]);
 
   revalidatePath("/");
   revalidatePath("/dashboard");

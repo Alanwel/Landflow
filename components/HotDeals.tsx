@@ -43,7 +43,7 @@ export default function HotDeals({ deals }: { deals: Listing[] }) {
                 {deal.coverUrl ? (
                   <Image
                     src={deal.coverUrl}
-                    alt=""
+                    alt={`${LAND_TYPE_LABELS[deal.land_type] ?? "Land"} for sale in ${deal.district}`}
                     width={1200}
                     height={750}
                     sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 23vw"
