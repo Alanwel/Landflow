@@ -21,17 +21,31 @@ const OLD_HOST = "landown.vercel.app";
 const NEW_HOST = "www.lyesadev.sbs";
 
 export async function proxy(request: NextRequest) {
-  const host = (request.headers.get("host") ?? "").split(":")[0];
+  // Vercel may hand the function an internal host and put the one the
+  // visitor typed in x-forwarded-host, so all three are checked.
+  const candidates = [
+    request.headers.get("x-forwarded-host"),
+    request.headers.get("host"),
+    request.nextUrl.hostname,
+  ]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => value.split(",")[0].split(":")[0].trim());
 
-  if (host === OLD_HOST) {
+  const seen = candidates.join(" | ");
+
+  if (candidates.includes(OLD_HOST)) {
     const url = request.nextUrl.clone();
     url.protocol = "https";
     url.hostname = NEW_HOST;
     url.port = "";
-    return NextResponse.redirect(url, 308);
+    const response = NextResponse.redirect(url, 308);
+    response.headers.set("x-landflow-host", seen);
+    return response;
   }
 
-  return await updateSession(request);
+  const response = await updateSession(request);
+  response.headers.set("x-landflow-host", seen);
+  return response;
 }
 
 export const config = {
