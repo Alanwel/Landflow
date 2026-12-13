@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSavedListings } from "@/lib/data";
 import { formatUgxShort } from "@/lib/format";
 
-export const metadata = { title: "Saved land — LandFlow" };
+export const metadata = { title: "Saved land" };
 
 async function SavedContent() {
   // Next 16 Cache Components: this page depends on WHO IS SIGNED IN.

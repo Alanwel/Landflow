@@ -5,7 +5,7 @@ import { DOCUMENT_GUIDE } from "@/lib/content";
 import { DOCUMENT_LABELS, DOCUMENT_TYPES } from "@/lib/types";
 
 export const metadata = {
-  title: "The documents explained — LandFlow",
+  title: "The documents explained",
   description:
     "What a title deed, sale agreement, survey, zoning certificate and consent to transfer are actually worth, and what to do with each one before you pay for land in Uganda.",
 };

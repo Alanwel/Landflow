@@ -4,7 +4,7 @@ import PageIntro from "@/components/PageIntro";
 import { getContactEmail } from "@/lib/contact";
 
 export const metadata = {
-  title: "Terms of use — LandFlow",
+  title: "Terms of use",
   description:
     "The rules for using LandFlow: what the marketplace is and is not, who owns a listing, what happens when something goes wrong, and the law that applies.",
 };

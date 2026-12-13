@@ -5,7 +5,7 @@ import Link from "next/link";
 import ListingForm from "@/components/ListingForm";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Post your land — LandFlow" };
+export const metadata = { title: "Post your land" };
 
 export default function ListYourLandPage() {
   return (

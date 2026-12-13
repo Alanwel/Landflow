@@ -5,7 +5,7 @@ import { LAND_TYPE_PAGES } from "@/lib/collections";
 import { LAND_TYPE_BLURBS, LAND_TYPE_LABELS } from "@/lib/types";
 
 export const metadata = {
-  title: "Land for sale by type in Uganda — LandFlow",
+  title: "Land for sale by type in Uganda",
   description:
     "Residential, commercial, agricultural, industrial and more — every kind of land on LandFlow, posted by the owner, with the tenure and the documents stated.",
 };

@@ -5,7 +5,7 @@ import { FAQ_ITEMS } from "@/lib/content";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 
 export const metadata = {
-  title: "Frequently asked questions — LandFlow",
+  title: "Frequently asked questions",
   description:
     "Does LandFlow verify land titles? Do I need a lawyer to buy land in Uganda? What is the difference between mailo and freehold land? The questions buyers ask most.",
 };

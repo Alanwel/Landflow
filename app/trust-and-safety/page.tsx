@@ -5,7 +5,7 @@ import { getContactEmail } from "@/lib/contact";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 
 export const metadata = {
-  title: "Trust and safety — LandFlow",
+  title: "Trust and safety",
   description:
     "What LandFlow checks, what it does not check, and what you must check yourself before you pay a deposit for land in Uganda.",
 };

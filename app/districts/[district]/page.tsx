@@ -42,11 +42,11 @@ export async function generateMetadata({
   const name = districtFromSlug(slug);
 
   if (!name) {
-    return { title: "District not found — LandFlow" };
+    return { title: "District not found" };
   }
 
   return {
-    title: `Land for sale in ${name} District, Uganda — LandFlow`,
+    title: `Land for sale in ${name} District, Uganda`,
     description: `Plots, farms and land for sale in ${name} District, Uganda. Every listing states the area it is in, its tenure and the documents the seller holds.`,
   };
 }

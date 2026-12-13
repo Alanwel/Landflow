@@ -4,7 +4,7 @@ import PageIntro from "@/components/PageIntro";
 import { DISTRICT_PAGES } from "@/lib/collections";
 
 export const metadata = {
-  title: "Land for sale by district in Uganda — LandFlow",
+  title: "Land for sale by district in Uganda",
   description:
     "Every live district on one page: Wakiso, Mukono, Luweero, Mpigi, Masaka and the rest of the Central region. Every listing is posted by the person who owns the land.",
 };

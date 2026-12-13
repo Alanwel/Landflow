@@ -4,7 +4,7 @@ import PageIntro from "@/components/PageIntro";
 import { getContactEmail } from "@/lib/contact";
 
 export const metadata = {
-  title: "Privacy policy — LandFlow",
+  title: "Privacy policy",
   description:
     "What LandFlow collects, why, how long it keeps it, and how to have it deleted. Written for Uganda and the Data Protection and Privacy Act, 2022.",
 };

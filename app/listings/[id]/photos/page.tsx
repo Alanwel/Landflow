@@ -7,7 +7,7 @@ import PhotoManager from "@/components/PhotoManager";
 import { createClient } from "@/lib/supabase/server";
 import { getListing, getListingPhotos } from "@/lib/data";
 
-export const metadata = { title: "Manage your photos — LandFlow" };
+export const metadata = { title: "Manage your photos" };
 
 async function PhotosContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import LoginForm from "@/components/LoginForm";
 
-export const metadata = { title: "Sign in — LandFlow" };
+export const metadata = { title: "Sign in" };
 
 function LoginContent({
   error,

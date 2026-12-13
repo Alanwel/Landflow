@@ -18,7 +18,7 @@ import {
 } from "@/lib/admin";
 import { isOperator } from "@/lib/data";
 
-export const metadata = { title: "Admin — LandFlow" };
+export const metadata = { title: "Admin" };
 
 const TABS = [
   { key: "overview", label: "Overview" },

@@ -4,7 +4,7 @@ import PageIntro from "@/components/PageIntro";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 
 export const metadata = {
-  title: "About LandFlow — land for sale in Uganda",
+  title: "About — land for sale in Uganda",
   description:
     "LandFlow is a Ugandan land marketplace where every listing is posted by the person who owns the land. No agents, no commission, no commission-free promises.",
 };

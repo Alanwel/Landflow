@@ -5,7 +5,7 @@ import { AVOID_THESE, BUYING_CHECKLIST, DO_THESE, RED_FLAGS } from "@/lib/conten
 import { buildWhatsappLink } from "@/lib/whatsapp";
 
 export const metadata = {
-  title: "Avoid land fraud — LandFlow",
+  title: "Avoid land fraud",
   description:
     "The sentences a seller says when the land is being sold twice or by somebody who does not own it, and the order of checks to make before you pay a deposit in Uganda.",
 };

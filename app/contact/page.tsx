@@ -5,7 +5,7 @@ import { getContactEmail } from "@/lib/contact";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 
 export const metadata = {
-  title: "Contact LandFlow — WhatsApp and email",
+  title: "Contact — WhatsApp and email",
   description:
     "Ask LandFlow anything about a listing, about buying land in Uganda, or about posting your own land. WhatsApp and email, both answered by a person.",
 };

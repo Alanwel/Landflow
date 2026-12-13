@@ -4,7 +4,7 @@ import WhatsAppRequest from "@/components/WhatsAppRequest";
 import { AVOID_THESE, DO_THESE } from "@/lib/content";
 import { LAND_TENURES, TENURE_LABELS, TENURE_NOTES } from "@/lib/types";
 
-export const metadata = { title: "How it works — LandFlow" };
+export const metadata = { title: "How it works" };
 
 const STEPS = [
   {

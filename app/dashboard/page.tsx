@@ -10,7 +10,7 @@ import { getEnquiriesForUser, getMyListings, isOperator } from "@/lib/data";
 import { formatUgxShort } from "@/lib/format";
 import type { Enquiry } from "@/lib/data";
 
-export const metadata = { title: "Your dashboard — LandFlow" };
+export const metadata = { title: "Your dashboard" };
 
 async function DashboardContent({
   posted,

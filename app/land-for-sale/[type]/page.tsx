@@ -38,13 +38,13 @@ export async function generateMetadata({
   const type = landTypeFromSlug(slug);
 
   if (!type) {
-    return { title: "Land type not found — LandFlow" };
+    return { title: "Land type not found" };
   }
 
   const label = LAND_TYPE_LABELS[type] ?? type;
 
   return {
-    title: `${label} land for sale in Uganda — LandFlow`,
+    title: `${label} land for sale in Uganda`,
     description: `${label} land for sale by district and area, posted by the owners themselves. Every listing states the tenure and the documents the seller holds.`,
   };
 }
