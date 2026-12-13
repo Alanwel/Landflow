@@ -31,21 +31,15 @@ export async function proxy(request: NextRequest) {
     .filter((value): value is string => Boolean(value))
     .map((value) => value.split(",")[0].split(":")[0].trim());
 
-  const seen = candidates.join(" | ");
-
   if (candidates.includes(OLD_HOST)) {
     const url = request.nextUrl.clone();
     url.protocol = "https";
     url.hostname = NEW_HOST;
     url.port = "";
-    const response = NextResponse.redirect(url, 308);
-    response.headers.set("x-landflow-host", seen);
-    return response;
+    return NextResponse.redirect(url, 308);
   }
 
-  const response = await updateSession(request);
-  response.headers.set("x-landflow-host", seen);
-  return response;
+  return await updateSession(request);
 }
 
 export const config = {
